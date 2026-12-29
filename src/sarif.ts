@@ -80,6 +80,23 @@ export function sarifSeverity(level: SarifResult['level']): vscode.DiagnosticSev
     }
 }
 
+export function resolveSarifArtifactUri(baseUri: vscode.Uri, uri: string): vscode.Uri {
+    if (uri.startsWith('file:')) {
+        return vscode.Uri.parse(uri);
+    }
+
+    let decodedUri: string;
+    try {
+        decodedUri = decodeURIComponent(uri);
+    } catch {
+        decodedUri = uri;
+    }
+
+    const normalizedUri = decodedUri.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/');
+
+    return vscode.Uri.joinPath(baseUri, ...normalizedUri.split('/').filter(Boolean));
+}
+
 export function mapSarifToDiagnostics(
     sarif: SarifLog,
     baseUri: vscode.Uri,
@@ -96,9 +113,7 @@ export function mapSarifToDiagnostics(
                 const region = location.physicalLocation?.region;
                 if (!uri) continue;
 
-                const fileUri = uri.startsWith('file:')
-                    ? vscode.Uri.parse(uri)
-                    : vscode.Uri.joinPath(baseUri, uri);
+                const fileUri = resolveSarifArtifactUri(baseUri, uri);
 
                 const startLine = Math.max(0, (region?.startLine ?? 1) - 1);
                 const startColumn = Math.max(0, (region?.startColumn ?? 1) - 1);

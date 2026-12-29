@@ -5,6 +5,7 @@ import {
     getSarifResultCount,
     getSarifSourceFileCount,
     mapSarifToDiagnostics,
+    resolveSarifArtifactUri,
     sarifSeverity,
     type SarifLog,
 } from '../../sarif';
@@ -100,6 +101,21 @@ suite('OALint SARIF mapping', () => {
         assert.strictEqual(entry[1][0].severity, vscode.DiagnosticSeverity.Warning);
         assert.strictEqual(entry[1][0].range.start.line, 11);
         assert.strictEqual(entry[1][0].range.start.character, 2);
+    });
+
+    test('resolves directory and picture locations against the project root', () => {
+        const base = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main');
+        const directoryUri = resolveSarifArtifactUri(base, 'SubProjects');
+        const pictureUri = resolveSarifArtifactUri(base, 'pictures/Logo%20Test.cdr');
+
+        assert.strictEqual(
+            directoryUri.fsPath.toLowerCase(),
+            'c:\\ws\\ETM\\WinCCOA\\main\\SubProjects'.toLowerCase(),
+        );
+        assert.strictEqual(
+            pictureUri.fsPath.toLowerCase(),
+            'c:\\ws\\ETM\\WinCCOA\\main\\pictures\\Logo Test.cdr'.toLowerCase(),
+        );
     });
 
     test('does not create diagnostics for runs without source locations', () => {
