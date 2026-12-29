@@ -59,6 +59,10 @@ export interface OalintCheckChoice {
     version: string;
 }
 
+export function formatOalintCheckLabel(checkId: string, checkName = checkId): string {
+    return checkName && checkName !== checkId ? `${checkId} — ${checkName}` : checkId;
+}
+
 export function parseOalintCheckList(output: string): OalintCheckChoice[] {
     return output
         .split(/\r?\n/)
@@ -69,6 +73,23 @@ export function parseOalintCheckList(output: string): OalintCheckChoice[] {
             return { id: id?.trim() ?? '', name: name.trim(), version: version.trim() };
         })
         .filter((choice) => choice.id.length > 0);
+}
+
+export function getOalintExitCodeMessage(exitCode: number): string {
+    switch (exitCode) {
+        case 0:
+            return 'OALint completed successfully without findings.';
+        case 1:
+            return 'OALint found source findings. See the Problems view and OALint Findings tree.';
+        case 2:
+            return 'OALint configuration is invalid (exit code 2). Check the project path, check ID, config file, and sub-project paths. Open the OALint output channel for details.';
+        case 3:
+            return 'OALint execution failed (exit code 3). A check could not run. Open the OALint output channel for the runner error.';
+        case 4:
+            return 'OALint dependency is missing (exit code 4). Install or configure the required check dependency. Open the OALint output channel for details.';
+        default:
+            return `OALint execution failed with unknown exit code ${exitCode}. Open the OALint output channel for details.`;
+    }
 }
 
 export interface OalintCliInvocation {
@@ -197,6 +218,7 @@ export async function activate(context: vscode.ExtensionContext) {
         checkId: string,
         targetUris: vscode.Uri[] = [],
         configPathOverride = '',
+        checkName = checkId,
     ): Promise<void> => {
         const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
         if (!workspaceFolder) {
@@ -255,6 +277,9 @@ export async function activate(context: vscode.ExtensionContext) {
                     return;
                 }
 
+                if (result.stdout.trim()) {
+                    ExtensionOutputChannel.debug('OALint', result.stdout.trim());
+                }
                 if (result.stderr.trim()) {
                     ExtensionOutputChannel.debug('OALint', result.stderr.trim());
                 }
@@ -276,20 +301,30 @@ export async function activate(context: vscode.ExtensionContext) {
                 findingsTree.refresh();
                 codeLensProvider.refresh();
 
+                const checkLabel = formatOalintCheckLabel(checkId, checkName);
+
                 if (result.exitCode === 0) {
-                    vscode.window.showInformationMessage('OALint completed without findings.');
+                    ExtensionOutputChannel.info(
+                        'OALint',
+                        `Completed without findings: ${checkLabel}.`,
+                    );
+                    vscode.window.showInformationMessage(
+                        `OALint completed without findings: ${checkLabel}.`,
+                    );
                 } else if (result.exitCode === 1) {
                     const count = [...mapped.values()].reduce(
                         (total, diagnostics) => total + diagnostics.length,
                         0,
                     );
+                    ExtensionOutputChannel.info(
+                        'OALint',
+                        `Found ${count} source finding(s) for ${checkLabel}.`,
+                    );
                     vscode.window.showInformationMessage(
-                        `OALint found ${count} source finding(s).`,
+                        `OALint found ${count} source finding(s) for ${checkLabel}.`,
                     );
                 } else {
-                    vscode.window.showErrorMessage(
-                        `OALint execution failed (exit code ${result.exitCode}).`,
-                    );
+                    vscode.window.showErrorMessage(getOalintExitCodeMessage(result.exitCode));
                 }
             },
         );
@@ -366,6 +401,8 @@ export async function activate(context: vscode.ExtensionContext) {
         await executeOalint(
             selected.choice.id,
             normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+            '',
+            selected.choice.name,
         );
     };
 
@@ -389,9 +426,13 @@ export async function activate(context: vscode.ExtensionContext) {
                     placeHolder: 'winccoa.example',
                 });
                 if (!typed?.trim()) return;
+                const typedId = typed.trim();
+                const typedChoice = choices.find((choice) => choice.id === typedId);
                 await executeOalint(
-                    typed.trim(),
+                    typedId,
                     normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+                    '',
+                    typedChoice?.name ?? typedId,
                 );
                 return;
             }
@@ -399,6 +440,8 @@ export async function activate(context: vscode.ExtensionContext) {
             await executeOalint(
                 selected.choice.id,
                 normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+                '',
+                selected.choice.name,
             );
         },
     );

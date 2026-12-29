@@ -1,7 +1,12 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { mapSarifToDiagnostics, sarifSeverity, type SarifLog } from '../../sarif';
-import { getOalintCliInvocation, parseOalintCheckList } from '../../extension';
+import {
+    getOalintCliInvocation,
+    formatOalintCheckLabel,
+    getOalintExitCodeMessage,
+    parseOalintCheckList,
+} from '../../extension';
 
 suite('OALint SARIF mapping', () => {
     test('maps warning findings to source diagnostics and workspace-relative URIs', () => {
@@ -81,6 +86,27 @@ suite('OALint SARIF mapping', () => {
         assert.ok(invocation.command.length > 0);
         assert.strictEqual(invocation.prefixArgs.length, 1);
         assert.ok(invocation.prefixArgs[0].endsWith('dist\\cjs\\cli.js'));
+    });
+
+    test('formats check ID and name for user notifications', () => {
+        assert.strictEqual(
+            formatOalintCheckLabel('winccoa.markdown', 'Markdownlint check'),
+            'winccoa.markdown — Markdownlint check',
+        );
+        assert.strictEqual(formatOalintCheckLabel('winccoa.markdown'), 'winccoa.markdown');
+    });
+
+    test('explains invalid OALint configuration for exit code 2', () => {
+        const message = getOalintExitCodeMessage(2);
+        assert.ok(message.includes('exit code 2'));
+        assert.ok(message.includes('invalid'));
+        assert.ok(message.includes('config'));
+        assert.ok(message.includes('project path'));
+    });
+
+    test('provides actionable messages for execution and dependency exits', () => {
+        assert.ok(getOalintExitCodeMessage(3).includes('execution failed'));
+        assert.ok(getOalintExitCodeMessage(4).includes('dependency'));
     });
 
     test('ignores empty OALint check list rows', () => {
