@@ -24,6 +24,10 @@ export interface SarifResult {
 }
 
 export interface SarifRun {
+    properties?: {
+        durationMs?: number;
+        [key: string]: unknown;
+    };
     tool?: {
         driver?: {
             name?: string;
@@ -34,6 +38,33 @@ export interface SarifRun {
 
 export interface SarifLog {
     runs?: SarifRun[];
+}
+
+export function getSarifDurationMs(sarif: SarifLog): number {
+    const durations = (sarif.runs ?? [])
+        .map((run) => run.properties?.durationMs)
+        .filter((duration): duration is number => typeof duration === 'number');
+
+    return durations.reduce((total, duration) => total + duration, 0);
+}
+
+export function getSarifResultCount(sarif: SarifLog): number {
+    return (sarif.runs ?? []).reduce((total, run) => total + (run.results?.length ?? 0), 0);
+}
+
+export function getSarifSourceFileCount(sarif: SarifLog): number {
+    const uris = new Set<string>();
+
+    for (const run of sarif.runs ?? []) {
+        for (const result of run.results ?? []) {
+            for (const location of result.locations ?? []) {
+                const uri = location.physicalLocation?.artifactLocation?.uri;
+                if (uri) uris.add(uri);
+            }
+        }
+    }
+
+    return uris.size;
 }
 
 export function sarifSeverity(level: SarifResult['level']): vscode.DiagnosticSeverity {

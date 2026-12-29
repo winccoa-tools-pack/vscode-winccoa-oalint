@@ -46,7 +46,13 @@ import { spawn } from 'node:child_process';
 import { ExtensionOutputChannel } from './extensionOutput';
 import { EXTENSION_CONFIG_SECTION, EXTENSION_ID, EXTENSION_NAME } from './const';
 import { setupCoreExtensionIntegration, cleanupCoreExtensionIntegration } from './otherExtensions';
-import { mapSarifToDiagnostics, type SarifLog } from './sarif';
+import {
+    getSarifDurationMs,
+    getSarifResultCount,
+    getSarifSourceFileCount,
+    mapSarifToDiagnostics,
+    type SarifLog,
+} from './sarif';
 import {
     OalintCodeLensProvider,
     OalintFindingsTreeProvider,
@@ -57,6 +63,11 @@ export interface OalintCheckChoice {
     id: string;
     name: string;
     version: string;
+}
+
+export function formatDuration(milliseconds: number): string {
+    if (milliseconds < 1000) return `${milliseconds} ms`;
+    return `${(milliseconds / 1000).toFixed(2)} s`;
 }
 
 export function formatOalintCheckLabel(checkId: string, checkName = checkId): string {
@@ -302,14 +313,24 @@ export async function activate(context: vscode.ExtensionContext) {
                 codeLensProvider.refresh();
 
                 const checkLabel = formatOalintCheckLabel(checkId, checkName);
+                const durationMs = getSarifDurationMs(sarif);
+                const findingCount = getSarifResultCount(sarif);
+                const sourceFileCount = getSarifSourceFileCount(sarif);
+                const durationText =
+                    durationMs > 0 ? formatDuration(durationMs) : 'duration unavailable';
+                const fileText =
+                    sourceFileCount > 0
+                        ? `${sourceFileCount} source file${sourceFileCount === 1 ? '' : 's'}`
+                        : 'source file count unavailable';
+                const summary = `${checkLabel}: ${fileText}, ${findingCount} finding${findingCount === 1 ? '' : 's'}, ${durationText}`;
 
                 if (result.exitCode === 0) {
                     ExtensionOutputChannel.info(
                         'OALint',
-                        `Completed without findings: ${checkLabel}.`,
+                        `Completed without findings — ${summary}.`,
                     );
                     vscode.window.showInformationMessage(
-                        `OALint completed without findings: ${checkLabel}.`,
+                        `OALint completed without findings — ${summary}.`,
                     );
                 } else if (result.exitCode === 1) {
                     const count = [...mapped.values()].reduce(
@@ -318,10 +339,10 @@ export async function activate(context: vscode.ExtensionContext) {
                     );
                     ExtensionOutputChannel.info(
                         'OALint',
-                        `Found ${count} source finding(s) for ${checkLabel}.`,
+                        `Found ${count} source finding(s) — ${summary}.`,
                     );
                     vscode.window.showInformationMessage(
-                        `OALint found ${count} source finding(s) for ${checkLabel}.`,
+                        `OALint found ${count} source finding(s) — ${summary}.`,
                     );
                 } else {
                     vscode.window.showErrorMessage(getOalintExitCodeMessage(result.exitCode));

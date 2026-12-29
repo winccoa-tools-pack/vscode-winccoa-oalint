@@ -1,7 +1,15 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
-import { mapSarifToDiagnostics, sarifSeverity, type SarifLog } from '../../sarif';
 import {
+    getSarifDurationMs,
+    getSarifResultCount,
+    getSarifSourceFileCount,
+    mapSarifToDiagnostics,
+    sarifSeverity,
+    type SarifLog,
+} from '../../sarif';
+import {
+    formatDuration,
     getOalintCliInvocation,
     formatOalintCheckLabel,
     getOalintExitCodeMessage,
@@ -86,6 +94,47 @@ suite('OALint SARIF mapping', () => {
         assert.ok(invocation.command.length > 0);
         assert.strictEqual(invocation.prefixArgs.length, 1);
         assert.ok(invocation.prefixArgs[0].endsWith('dist\\cjs\\cli.js'));
+    });
+
+    test('summarizes duration, findings, and unique source files', () => {
+        const sarif: SarifLog = {
+            runs: [
+                {
+                    properties: { durationMs: 12340 },
+                    results: [
+                        {
+                            ruleId: 'winccoa.markdown',
+                            level: 'warning',
+                            message: { text: 'Finding 1' },
+                            locations: [
+                                { physicalLocation: { artifactLocation: { uri: 'A.ctl' } } },
+                            ],
+                        },
+                        {
+                            ruleId: 'winccoa.markdown',
+                            level: 'warning',
+                            message: { text: 'Finding 2' },
+                            locations: [
+                                { physicalLocation: { artifactLocation: { uri: 'A.ctl' } } },
+                            ],
+                        },
+                        {
+                            ruleId: 'winccoa.markdown',
+                            level: 'warning',
+                            message: { text: 'Finding 3' },
+                            locations: [
+                                { physicalLocation: { artifactLocation: { uri: 'B.ctl' } } },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        assert.strictEqual(getSarifDurationMs(sarif), 12340);
+        assert.strictEqual(formatDuration(12340), '12.34 s');
+        assert.strictEqual(getSarifResultCount(sarif), 3);
+        assert.strictEqual(getSarifSourceFileCount(sarif), 2);
     });
 
     test('formats check ID and name for user notifications', () => {
