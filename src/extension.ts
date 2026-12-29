@@ -71,19 +71,42 @@ export function parseOalintCheckList(output: string): OalintCheckChoice[] {
         .filter((choice) => choice.id.length > 0);
 }
 
-function getOalintCliPath(extensionPath: string): string {
-    return process.platform === 'win32'
-        ? path.join(extensionPath, 'node_modules', '.bin', 'oalint.cmd')
-        : path.join(extensionPath, 'node_modules', '.bin', 'oalint');
+export interface OalintCliInvocation {
+    command: string;
+    prefixArgs: string[];
+}
+
+export function getOalintCliInvocation(extensionPath: string): OalintCliInvocation {
+    if (process.platform === 'win32') {
+        return {
+            command: process.execPath,
+            prefixArgs: [
+                path.join(
+                    extensionPath,
+                    'node_modules',
+                    '@winccoa-tools-pack',
+                    'oalint',
+                    'dist',
+                    'cjs',
+                    'cli.js',
+                ),
+            ],
+        };
+    }
+
+    return {
+        command: path.join(extensionPath, 'node_modules', '.bin', 'oalint'),
+        prefixArgs: [],
+    };
 }
 
 function runOalintCli(
-    cliPath: string,
+    cli: OalintCliInvocation,
     args: string[],
     cwd: string,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
     return new Promise((resolve, reject) => {
-        const child = spawn(cliPath, args, { cwd, shell: false });
+        const child = spawn(cli.command, [...cli.prefixArgs, ...args], { cwd, shell: false });
         let stdout = '';
         let stderr = '';
         child.stdout.on('data', (chunk) => {
@@ -168,7 +191,7 @@ export async function activate(context: vscode.ExtensionContext) {
         ),
     );
 
-    const cli = getOalintCliPath(context.extensionPath);
+    const cli = getOalintCliInvocation(context.extensionPath);
 
     const executeOalint = async (
         checkId: string,
@@ -294,13 +317,34 @@ export async function activate(context: vscode.ExtensionContext) {
         }
 
         if (!workspaceFolder) return [];
-        const listed = await runOalintCli(cli, ['list'], workspaceFolder.uri.fsPath);
-        return parseOalintCheckList(listed.stdout);
+        try {
+            const listed = await runOalintCli(cli, ['list'], workspaceFolder.uri.fsPath);
+            return parseOalintCheckList(listed.stdout);
+        } catch (error) {
+            ExtensionOutputChannel.error(
+                'OALint',
+                'Could not discover OALint check IDs',
+                error as Error,
+            );
+            return [];
+        }
+    };
+
+    const normalizeExplorerUris = (
+        resourceUri?: vscode.Uri,
+        selectedUris?: vscode.Uri[],
+        ...rest: unknown[]
+    ): vscode.Uri[] => {
+        const values = [resourceUri, ...(selectedUris ?? []), ...rest].flatMap((value) =>
+            Array.isArray(value) ? value : value instanceof vscode.Uri ? [value] : [],
+        );
+        return [...new Map(values.map((uri) => [uri.toString(), uri])).values()];
     };
 
     const selectCheckAndRun = async (
         resourceUri?: vscode.Uri,
         selectedUris?: vscode.Uri[],
+        ...rest: unknown[]
     ): Promise<void> => {
         const choices = await getConfiguredCheckChoices();
         if (choices.length === 0) {
@@ -319,14 +363,16 @@ export async function activate(context: vscode.ExtensionContext) {
         );
         if (!selected) return;
 
-        const targets = selectedUris?.length ? selectedUris : resourceUri ? [resourceUri] : [];
-        await executeOalint(selected.choice.id, targets);
+        await executeOalint(
+            selected.choice.id,
+            normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+        );
     };
 
     const runOalint = vscode.commands.registerCommand('winccoa-oalint.run', selectCheckAndRun);
     const runCheckById = vscode.commands.registerCommand(
         'winccoa-oalint.runCheckById',
-        async (resourceUri?: vscode.Uri, selectedUris?: vscode.Uri[]) => {
+        async (resourceUri?: vscode.Uri, selectedUris?: vscode.Uri[], ...rest: unknown[]) => {
             const choices = await getConfiguredCheckChoices();
             const items = choices.map((choice) => ({
                 label: choice.id,
@@ -343,17 +389,17 @@ export async function activate(context: vscode.ExtensionContext) {
                     placeHolder: 'winccoa.example',
                 });
                 if (!typed?.trim()) return;
-                const targets = selectedUris?.length
-                    ? selectedUris
-                    : resourceUri
-                      ? [resourceUri]
-                      : [];
-                await executeOalint(typed.trim(), targets);
+                await executeOalint(
+                    typed.trim(),
+                    normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+                );
                 return;
             }
 
-            const targets = selectedUris?.length ? selectedUris : resourceUri ? [resourceUri] : [];
-            await executeOalint(selected.choice.id, targets);
+            await executeOalint(
+                selected.choice.id,
+                normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+            );
         },
     );
 

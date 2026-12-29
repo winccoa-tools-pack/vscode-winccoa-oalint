@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { mapSarifToDiagnostics, sarifSeverity, type SarifLog } from '../../sarif';
-import { parseOalintCheckList } from '../../extension';
+import { getOalintCliInvocation, parseOalintCheckList } from '../../extension';
 
 suite('OALint SARIF mapping', () => {
     test('maps warning findings to source diagnostics and workspace-relative URIs', () => {
@@ -69,6 +69,18 @@ suite('OALint SARIF mapping', () => {
             { id: 'winccoa.picture', name: 'Picture check', version: '1.0.0' },
             { id: 'winccoa.markdown', name: 'Markdown check', version: '0.2.0' },
         ]);
+    });
+
+    test('uses the Node CLI entrypoint for Windows process spawning', () => {
+        if (process.platform !== 'win32') {
+            assert.ok(true);
+            return;
+        }
+
+        const invocation = getOalintCliInvocation('C:\\temp\\vscode-winccoa-oalint');
+        assert.ok(invocation.command.length > 0);
+        assert.strictEqual(invocation.prefixArgs.length, 1);
+        assert.ok(invocation.prefixArgs[0].endsWith('dist\\cjs\\cli.js'));
     });
 
     test('ignores empty OALint check list rows', () => {
