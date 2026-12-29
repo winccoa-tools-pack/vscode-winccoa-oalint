@@ -103,6 +103,21 @@ suite('OALint SARIF mapping', () => {
         assert.strictEqual(entry[1][0].range.start.character, 2);
     });
 
+    test('resolves UiFiles picture locations against the selected target directory', () => {
+        const projectUri = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main');
+        const targetUri = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main\\UiFiles');
+        const pictureUri = resolveSarifArtifactUri(
+            projectUri,
+            'pictures/CDR/Conveyors.cdr',
+            targetUri,
+        );
+
+        assert.strictEqual(
+            pictureUri.fsPath.toLowerCase(),
+            'c:\\ws\\ETM\\WinCCOA\\main\\UiFiles\\pictures\\CDR\\Conveyors.cdr'.toLowerCase(),
+        );
+    });
+
     test('resolves directory and picture locations against the project root', () => {
         const base = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main');
         const directoryUri = resolveSarifArtifactUri(base, 'SubProjects');

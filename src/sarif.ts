@@ -80,7 +80,11 @@ export function sarifSeverity(level: SarifResult['level']): vscode.DiagnosticSev
     }
 }
 
-export function resolveSarifArtifactUri(baseUri: vscode.Uri, uri: string): vscode.Uri {
+export function resolveSarifArtifactUri(
+    baseUri: vscode.Uri,
+    uri: string,
+    targetUri?: vscode.Uri,
+): vscode.Uri {
     if (uri.startsWith('file:')) {
         return vscode.Uri.parse(uri);
     }
@@ -94,12 +98,29 @@ export function resolveSarifArtifactUri(baseUri: vscode.Uri, uri: string): vscod
 
     const normalizedUri = decodedUri.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/');
 
+    if (targetUri) {
+        const targetRoot = targetUri.fsPath;
+        const normalizedTarget = targetRoot.replace(/\\/g, '/').replace(/\/$/, '');
+        const targetName = normalizedTarget.split('/').filter(Boolean).pop();
+
+        if (
+            targetName &&
+            normalizedUri !== targetName &&
+            !normalizedUri.startsWith(`${targetName}/`)
+        ) {
+            return vscode.Uri.joinPath(targetUri, ...normalizedUri.split('/').filter(Boolean));
+        }
+
+        return vscode.Uri.joinPath(targetUri, ...normalizedUri.split('/').filter(Boolean));
+    }
+
     return vscode.Uri.joinPath(baseUri, ...normalizedUri.split('/').filter(Boolean));
 }
 
 export function mapSarifToDiagnostics(
     sarif: SarifLog,
     baseUri: vscode.Uri,
+    targetUri?: vscode.Uri,
 ): Map<string, vscode.Diagnostic[]> {
     const diagnostics = new Map<string, vscode.Diagnostic[]>();
 
@@ -113,7 +134,7 @@ export function mapSarifToDiagnostics(
                 const region = location.physicalLocation?.region;
                 if (!uri) continue;
 
-                const fileUri = resolveSarifArtifactUri(baseUri, uri);
+                const fileUri = resolveSarifArtifactUri(baseUri, uri, targetUri);
 
                 const startLine = Math.max(0, (region?.startLine ?? 1) - 1);
                 const startColumn = Math.max(0, (region?.startColumn ?? 1) - 1);

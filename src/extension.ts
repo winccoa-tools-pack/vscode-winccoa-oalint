@@ -336,9 +336,7 @@ export async function activate(context: vscode.ExtensionContext) {
                 ? targetUris
                 : projectConfig.sourcePaths.map((sourcePath) => vscode.Uri.file(sourcePath));
 
-        const runProjectPath = targetUris.length === 1
-            ? targetUris[0].fsPath
-            : projectPath;
+        const runProjectPath = targetUris.length === 1 ? targetUris[0].fsPath : projectPath;
         const args = ['run', '--project', runProjectPath, '--format', 'sarif', '--out', sarifPath];
         if (resolvedConfig) args.push('--config', resolvedConfig);
         else args.push('--check', checkId.trim());
@@ -379,7 +377,12 @@ export async function activate(context: vscode.ExtensionContext) {
                 }
 
                 const sarif = JSON.parse(fs.readFileSync(sarifPath, 'utf8')) as SarifLog;
-                const mapped = mapSarifToDiagnostics(sarif, vscode.Uri.file(projectPath));
+                const targetUri = targetUris.length === 1 ? targetUris[0] : undefined;
+                const mapped = mapSarifToDiagnostics(
+                    sarif,
+                    vscode.Uri.file(projectPath),
+                    targetUri,
+                );
 
                 diagnosticCollection.clear();
                 for (const [uri, diagnostics] of mapped) {
