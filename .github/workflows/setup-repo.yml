@@ -42,6 +42,6 @@ jobs:
       template_repo: "winccoa-tools-pack/template-vscode-extension"
       repo_description: ${{ inputs.repo_description || '' }}
       display_name: ${{ inputs.display_name || '' }}
-      template_package_name: "winccoa-hello-world"
-      template_readme_title: "WinCC OA VS Code Extension Template"
+      template_package_name: "vscode-winccoa-oalint"
+      template_readme_title: "WinCC OA OALint for Visual Studio Code"
     secrets: inherit

@@ -1,0 +1,100 @@
+import * as vscode from 'vscode';
+
+export interface SarifLocation {
+    physicalLocation?: {
+        artifactLocation?: {
+            uri?: string;
+        };
+        region?: {
+            startLine?: number;
+            startColumn?: number;
+            endLine?: number;
+            endColumn?: number;
+        };
+    };
+}
+
+export interface SarifResult {
+    ruleId?: string;
+    level?: 'error' | 'warning' | 'note' | 'none';
+    message?: {
+        text?: string;
+    };
+    locations?: SarifLocation[];
+}
+
+export interface SarifRun {
+    tool?: {
+        driver?: {
+            name?: string;
+        };
+    };
+    results?: SarifResult[];
+}
+
+export interface SarifLog {
+    runs?: SarifRun[];
+}
+
+export function sarifSeverity(level: SarifResult['level']): vscode.DiagnosticSeverity {
+    switch (level) {
+        case 'error':
+            return vscode.DiagnosticSeverity.Error;
+        case 'warning':
+            return vscode.DiagnosticSeverity.Warning;
+        case 'note':
+            return vscode.DiagnosticSeverity.Information;
+        default:
+            return vscode.DiagnosticSeverity.Hint;
+    }
+}
+
+export function mapSarifToDiagnostics(
+    sarif: SarifLog,
+    baseUri: vscode.Uri,
+): Map<string, vscode.Diagnostic[]> {
+    const diagnostics = new Map<string, vscode.Diagnostic[]>();
+
+    for (const run of sarif.runs ?? []) {
+        for (const result of run.results ?? []) {
+            const message = result.message?.text;
+            if (!message) continue;
+
+            for (const location of result.locations ?? []) {
+                const uri = location.physicalLocation?.artifactLocation?.uri;
+                const region = location.physicalLocation?.region;
+                if (!uri) continue;
+
+                const fileUri = uri.startsWith('file:')
+                    ? vscode.Uri.parse(uri)
+                    : vscode.Uri.joinPath(baseUri, uri);
+
+                const startLine = Math.max(0, (region?.startLine ?? 1) - 1);
+                const startColumn = Math.max(0, (region?.startColumn ?? 1) - 1);
+                const endLine = Math.max(
+                    startLine,
+                    (region?.endLine ?? region?.startLine ?? 1) - 1,
+                );
+                const endColumn = Math.max(
+                    startColumn,
+                    (region?.endColumn ?? region?.startColumn ?? 1) - 1,
+                );
+
+                const diagnostic = new vscode.Diagnostic(
+                    new vscode.Range(startLine, startColumn, endLine, endColumn),
+                    message,
+                    sarifSeverity(result.level),
+                );
+                diagnostic.source = 'OALint';
+                diagnostic.code = result.ruleId;
+
+                const key = fileUri.toString();
+                const items = diagnostics.get(key) ?? [];
+                items.push(diagnostic);
+                diagnostics.set(key, items);
+            }
+        }
+    }
+
+    return diagnostics;
+}

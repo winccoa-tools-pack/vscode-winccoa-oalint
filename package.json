@@ -1,7 +1,7 @@
 {
-  "name": "winccoa-hello-world",
-  "displayName": "WinCC OA — Hello World",
-  "description": "VS Code extension template for WinCC OA tools.",
+  "name": "vscode-winccoa-oalint",
+  "displayName": "WinCC OA — OALint",
+  "description": "Run OALint checks and show normalized SARIF findings in VS Code.",
   "publisher": "winccoa-tools-pack",
   "version": "0.2.1",
   "author": "winccoa-tools-pack",
@@ -9,17 +9,18 @@
   "icon": "resources/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/winccoa-tools-pack/<your-repository>"
+    "url": "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint"
   },
   "bugs": {
-    "url": "https://github.com/winccoa-tools-pack/<your-repository>/issues"
+    "url": "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint/issues"
   },
-  "homepage": "https://github.com/winccoa-tools-pack/<your-repository>#readme",
+  "homepage": "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint#readme",
   "engines": {
     "vscode": "^1.110.0"
   },
   "categories": [
-    "Other"
+    "Linters",
+    "Programming Languages"
   ],
   "keywords": [
     "wincc-oa",
@@ -39,10 +40,38 @@
   "contributes": {
     "commands": [
       {
-        "command": "winccoa.helloWorld",
-        "title": "WinCC OA: Hello World"
+        "command": "winccoa-oalint.run",
+        "title": "WinCC OA OALint: Run checks"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "winccoaOalint.findings",
+          "name": "OALint Findings"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "WinCC OA OALint",
+      "properties": {
+        "winccoaOalint.checkId": {
+          "type": "string",
+          "default": "",
+          "description": "Optional built-in OALint check ID to run. Leave empty when using a config file."
+        },
+        "winccoaOalint.configPath": {
+          "type": "string",
+          "default": "",
+          "description": "Workspace-relative or absolute path to an OALint JSON config file."
+        },
+        "winccoaOalint.projectPath": {
+          "type": "string",
+          "default": "",
+          "description": "Workspace-relative or absolute WinCC OA project path."
+        }
+      }
+    }
   },
   "extensionDependencies": [
     "RichardJanisch.winccoa-project-admin"
@@ -110,6 +139,7 @@
     "winccoaImage": "mpokornyetm/winccoa-tools-pack-npm-winccoa-core:npm-winccoa-core"
   },
   "dependencies": {
-    "@winccoa-tools-pack/npm-winccoa-core": "2.0.11"
+    "@winccoa-tools-pack/npm-winccoa-core": "2.0.11",
+    "@winccoa-tools-pack/oalint": "^0.1.1"
   }
 }

@@ -1,0 +1,68 @@
+import * as assert from 'assert';
+import * as vscode from 'vscode';
+import { mapSarifToDiagnostics, sarifSeverity, type SarifLog } from '../../sarif';
+
+suite('OALint SARIF mapping', () => {
+    test('maps warning findings to source diagnostics and workspace-relative URIs', () => {
+        const sarif: SarifLog = {
+            runs: [
+                {
+                    results: [
+                        {
+                            ruleId: 'winccoa.example.invalid-value',
+                            level: 'warning',
+                            message: { text: 'Example value is not supported.' },
+                            locations: [
+                                {
+                                    physicalLocation: {
+                                        artifactLocation: { uri: 'Test/example.ctl' },
+                                        region: {
+                                            startLine: 12,
+                                            startColumn: 3,
+                                            endLine: 12,
+                                            endColumn: 18,
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const base = vscode.Uri.joinPath(vscode.Uri.file('/workspace'), 'project');
+        const mapped = mapSarifToDiagnostics(sarif, base);
+        const entry = [...mapped.entries()][0];
+
+        assert.ok(entry);
+        assert.strictEqual(entry[1].length, 1);
+        assert.strictEqual(entry[1][0].source, 'OALint');
+        assert.strictEqual(entry[1][0].code, 'winccoa.example.invalid-value');
+        assert.strictEqual(entry[1][0].severity, vscode.DiagnosticSeverity.Warning);
+        assert.strictEqual(entry[1][0].range.start.line, 11);
+        assert.strictEqual(entry[1][0].range.start.character, 2);
+    });
+
+    test('does not create diagnostics for runs without source locations', () => {
+        const sarif: SarifLog = {
+            runs: [
+                {
+                    results: [
+                        { ruleId: 'check.metric', level: 'note', message: { text: 'Metric' } },
+                    ],
+                },
+            ],
+        };
+
+        const mapped = mapSarifToDiagnostics(sarif, vscode.Uri.file('/workspace/project'));
+        assert.strictEqual(mapped.size, 0);
+    });
+
+    test('maps SARIF levels to VS Code severities', () => {
+        assert.strictEqual(sarifSeverity('error'), vscode.DiagnosticSeverity.Error);
+        assert.strictEqual(sarifSeverity('warning'), vscode.DiagnosticSeverity.Warning);
+        assert.strictEqual(sarifSeverity('note'), vscode.DiagnosticSeverity.Information);
+        assert.strictEqual(sarifSeverity('none'), vscode.DiagnosticSeverity.Hint);
+    });
+});

@@ -1,17 +1,17 @@
-# WinCC OA VS Code Extension Template
+# WinCC OA OALint for Visual Studio Code
 
 <div align="center">
 
-![Version](https://img.shields.io/github/v/release/winccoa-tools-pack/template-vscode-extension?label=version)
-![License](https://img.shields.io/github/license/winccoa-tools-pack/template-vscode-extension)
+![Version](https://img.shields.io/github/v/release/winccoa-tools-pack/vscode-winccoa-oalint?label=version)
+![License](https://img.shields.io/github/license/winccoa-tools-pack/vscode-winccoa-oalint)
 ![VS Code](https://img.shields.io/badge/VS%20Code-1.109.2-007ACC.svg)
-[![Coverage](https://codecov.io/gh/winccoa-tools-pack/template-vscode-extension/graph/badge.svg)](https://codecov.io/gh/winccoa-tools-pack/template-vscode-extension)
-[![Quality gate](https://github.com/winccoa-tools-pack/template-vscode-extension/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/winccoa-tools-pack/template-vscode-extension/actions/workflows/ci-cd.yml)
-[![Released](https://github.com/winccoa-tools-pack/template-vscode-extension/actions/workflows/release.yml/badge.svg)](https://github.com/winccoa-tools-pack/template-vscode-extension/actions/workflows/release.yml)
+[![Coverage](https://codecov.io/gh/winccoa-tools-pack/vscode-winccoa-oalint/graph/badge.svg)](https://codecov.io/gh/winccoa-tools-pack/vscode-winccoa-oalint)
+[![Quality gate](https://github.com/winccoa-tools-pack/vscode-winccoa-oalint/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/winccoa-tools-pack/vscode-winccoa-oalint/actions/workflows/ci-cd.yml)
+[![Released](https://github.com/winccoa-tools-pack/vscode-winccoa-oalint/actions/workflows/release.yml/badge.svg)](https://github.com/winccoa-tools-pack/vscode-winccoa-oalint/actions/workflows/release.yml)
 
 </div>
 
-Template repository for building **VS Code extensions for WinCC OA**, with a GitFlow-style branching model and a CI → prerelease → release pipeline.
+VS Code integration for the public **OALint** CLI. It runs checks, maps normalized SARIF findings into the Problems view, and provides a findings tree, CodeLens, and hover navigation.
 
 ## Quick start
 
@@ -41,16 +41,16 @@ This deploys the skills into `.github/skills/` (gitignored) so your AI tools pic
 > Full install instructions, available skills, and examples:  
 > [winccoa-tools-pack/apm-org](https://github.com/winccoa-tools-pack/apm-org)
 
-## Customize the template
+## OALint configuration
 
-When you create a new repository from this template, update these placeholders first.
+The extension supports public OALint config files and custom/private adapters referenced by that config.
 
 Update values in `package.json`:
 
 - `name`, `displayName`, `description`
 - `publisher` (VS Code Marketplace publisher ID) - **Note:** It's recommended to use the organization's publisher for easier trust and no need for individual VSCE tokens.
 - `icon` (this repo includes a placeholder at `resources/icon.png` — replace it with your own 128x128 (or 256x256) PNG)
-- `repository.url`, `bugs.url`, `homepage` (remove `<your-repository>` placeholders)
+- `repository.url`, `bugs.url`, and `homepage` point to `vscode-winccoa-oalint`
 - `activationEvents` and `contributes.commands[].command`
 
 Example:
@@ -62,17 +62,10 @@ npm pkg set displayName='WinCC OA — My Extension'
 # npm pkg set publisher='my-publisher'  # Requires VSCE_PAT and user trust
 ```
 
-Additionally, this template includes a dummy "Hello World" project. Search for and replace the following placeholders throughout the codebase:
-
-- `'hello-world'` → your extension's identifier or name
-- `'<your-repository>'` → your repository name
-
-Also, update `src/const.ts` with the appropriate values for `EXTENSION_ID`, `EXTENSION_NAME`, and `EXTENSION_CONFIG_SECTION`.
-
-### Template checklist
+### OALint checklist
 
 - Replace the placeholder icon in `resources/icon.png`.
-- Replace all occurrences of `<your-repository>` with your actual repository name.
+- Repository links point to `winccoa-tools-pack/vscode-winccoa-oalint`.
 - Update the Marketplace identifiers (`publisher`, `name`) before publishing.
 - Update links in `package.json` (`repository`, `bugs`, `homepage`) so they point to your new repo.
 

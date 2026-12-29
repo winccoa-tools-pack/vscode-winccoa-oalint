@@ -40,9 +40,18 @@
 
 // src/extension.ts
 import * as vscode from 'vscode';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { spawn } from 'node:child_process';
 import { ExtensionOutputChannel } from './extensionOutput';
 import { EXTENSION_CONFIG_SECTION, EXTENSION_ID, EXTENSION_NAME } from './const';
 import { setupCoreExtensionIntegration, cleanupCoreExtensionIntegration } from './otherExtensions';
+import { mapSarifToDiagnostics, type SarifLog } from './sarif';
+import {
+    OalintCodeLensProvider,
+    OalintFindingsTreeProvider,
+    OalintHoverProvider,
+} from './oalintViews';
 
 /**
  * Interface representing a WinCC OA project.
@@ -95,14 +104,152 @@ export async function activate(context: vscode.ExtensionContext) {
         }),
     );
 
-    // Register a simple command
-    const disposable = vscode.commands.registerCommand('winccoa.helloWorld', () => {
-        vscode.window.showInformationMessage(
-            `Hello from WinCC OA VS Code Extension!\n${EXTENSION_NAME}`,
+    const diagnosticCollection = vscode.languages.createDiagnosticCollection('oalint');
+    context.subscriptions.push(diagnosticCollection);
+
+    const findingsTree = new OalintFindingsTreeProvider(diagnosticCollection);
+    const codeLensProvider = new OalintCodeLensProvider(diagnosticCollection);
+    context.subscriptions.push(
+        vscode.window.createTreeView('winccoaOalint.findings', {
+            treeDataProvider: findingsTree,
+            showCollapseAll: true,
+        }),
+        vscode.languages.registerCodeLensProvider(
+            { scheme: 'file', pattern: '**/*.ctl' },
+            codeLensProvider,
+        ),
+        vscode.languages.registerHoverProvider(
+            { scheme: 'file', pattern: '**/*.ctl' },
+            new OalintHoverProvider(diagnosticCollection),
+        ),
+    );
+
+    const runOalint = vscode.commands.registerCommand('winccoa-oalint.run', async () => {
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        if (!workspaceFolder) {
+            vscode.window.showErrorMessage('OALint requires an open workspace folder.');
+            return;
+        }
+
+        const config = vscode.workspace.getConfiguration(EXTENSION_CONFIG_SECTION);
+        let checkId = config.get<string>('checkId', '').trim();
+        let configPath = config.get<string>('configPath', '').trim();
+        let projectPath = config.get<string>('projectPath', '').trim();
+
+        if (!projectPath) {
+            projectPath =
+                (await vscode.window.showInputBox({
+                    prompt: 'WinCC OA project path',
+                    value: workspaceFolder.uri.fsPath,
+                })) ?? '';
+        }
+
+        if (!configPath && !checkId) {
+            checkId =
+                (await vscode.window.showInputBox({
+                    prompt: 'OALint check ID',
+                    placeHolder: 'winccoa.example',
+                })) ?? '';
+        }
+
+        if (!projectPath || (!configPath && !checkId)) {
+            vscode.window.showErrorMessage(
+                'OALint requires a project path and either a check ID or config path.',
+            );
+            return;
+        }
+
+        const resolvedProject = path.isAbsolute(projectPath)
+            ? projectPath
+            : path.resolve(workspaceFolder.uri.fsPath, projectPath);
+        const resolvedConfig = configPath
+            ? path.isAbsolute(configPath)
+                ? configPath
+                : path.resolve(workspaceFolder.uri.fsPath, configPath)
+            : '';
+
+        const reportDir = path.join(context.globalStorageUri.fsPath, 'reports');
+        fs.mkdirSync(reportDir, { recursive: true });
+        const sarifPath = path.join(reportDir, `oalint-${Date.now()}.sarif`);
+
+        const cli =
+            process.platform === 'win32'
+                ? path.join(context.extensionPath, 'node_modules', '.bin', 'oalint.cmd')
+                : path.join(context.extensionPath, 'node_modules', '.bin', 'oalint');
+
+        const args = ['run', '--project', resolvedProject, '--format', 'sarif', '--out', sarifPath];
+        if (resolvedConfig) args.push('--config', resolvedConfig);
+        else args.push('--check', checkId);
+
+        await vscode.window.withProgress(
+            {
+                location: vscode.ProgressLocation.Notification,
+                title: 'Running OALint',
+            },
+            async () => {
+                const exitCode = await new Promise<number>((resolve, reject) => {
+                    const child = spawn(cli, args, {
+                        cwd: workspaceFolder.uri.fsPath,
+                        shell: false,
+                    });
+                    let stderr = '';
+                    child.stderr.on('data', (chunk) => {
+                        stderr += chunk.toString();
+                    });
+                    child.on('error', reject);
+                    child.on('close', (code) => {
+                        if (stderr.trim()) {
+                            ExtensionOutputChannel.debug('OALint', stderr.trim());
+                        }
+                        resolve(code ?? 1);
+                    });
+                }).catch((error) => {
+                    ExtensionOutputChannel.error(
+                        'OALint',
+                        'Failed to start OALint',
+                        error as Error,
+                    );
+                    vscode.window.showErrorMessage(
+                        `OALint could not be started: ${(error as Error).message}`,
+                    );
+                    return -1;
+                });
+
+                if (exitCode === -1) return;
+
+                if (!fs.existsSync(sarifPath)) {
+                    vscode.window.showErrorMessage(
+                        `OALint did not produce SARIF (exit code ${exitCode}).`,
+                    );
+                    return;
+                }
+
+                const sarif = JSON.parse(fs.readFileSync(sarifPath, 'utf8')) as SarifLog;
+                const mapped = mapSarifToDiagnostics(sarif, workspaceFolder.uri);
+
+                diagnosticCollection.clear();
+                for (const [uri, diagnostics] of mapped) {
+                    diagnosticCollection.set(vscode.Uri.parse(uri), diagnostics);
+                }
+                findingsTree.refresh();
+                codeLensProvider.refresh();
+
+                if (exitCode === 0) {
+                    vscode.window.showInformationMessage('OALint completed without findings.');
+                } else if (exitCode === 1) {
+                    vscode.window.showInformationMessage(
+                        `OALint found ${[...mapped.values()].reduce((count, items) => count + items.length, 0)} source finding(s).`,
+                    );
+                } else {
+                    vscode.window.showErrorMessage(
+                        `OALint execution failed (exit code ${exitCode}).`,
+                    );
+                }
+            },
         );
     });
 
-    context.subscriptions.push(disposable);
+    context.subscriptions.push(runOalint);
 }
 
 /**
