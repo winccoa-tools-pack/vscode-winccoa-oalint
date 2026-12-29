@@ -10,13 +10,43 @@ import {
 } from '../../sarif';
 import {
     formatDuration,
+    formatOalintTargetContext,
     getOalintCliInvocation,
     formatOalintCheckLabel,
     getOalintExitCodeMessage,
+    loadOalintProjectConfig,
     parseOalintCheckList,
 } from '../../extension';
 
 suite('OALint SARIF mapping', () => {
+    test('resolves project and source paths from VS Code settings', () => {
+        const resolved = loadOalintProjectConfig('C:\\ws\\WinCCOA', {
+            projectPath: '.',
+            sourcePaths: ['UiFiles', 'SubProjects', 'AddOns'],
+        });
+
+        assert.strictEqual(resolved.projectPath, 'C:\\ws\\WinCCOA');
+        assert.deepStrictEqual(resolved.sourcePaths, [
+            'C:\\ws\\WinCCOA\\UiFiles',
+            'C:\\ws\\WinCCOA\\SubProjects',
+            'C:\\ws\\WinCCOA\\AddOns',
+        ]);
+    });
+
+    test('formats a project directory and a single selected file', () => {
+        assert.strictEqual(
+            formatOalintTargetContext('C:\\ws\\WinCCOA', 'C:\\ws\\WinCCOA\\main', []),
+            'Directory: main',
+        );
+
+        assert.strictEqual(
+            formatOalintTargetContext('C:\\ws\\WinCCOA', 'C:\\ws\\WinCCOA\\main', [
+                vscode.Uri.file('C:\\ws\\WinCCOA\\main\\UiFiles\\Test.ctl'),
+            ]),
+            'File: UiFiles\\Test.ctl',
+        );
+    });
+
     test('dedicated lint command IDs follow the public check IDs', () => {
         const commands: Record<string, string> = {
             'winccoa-oalint.run.ctrlppcheck': 'winccoa.ctrlppcheck',

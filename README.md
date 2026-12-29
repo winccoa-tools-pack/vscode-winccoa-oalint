@@ -43,7 +43,18 @@ This deploys the skills into `.github/skills/` (gitignored) so your AI tools pic
 
 ## OALint configuration
 
-The extension supports public OALint config files and custom/private adapters referenced by that config.
+Create `oalint.project.json` in the WinCC OA project root:
+
+```json
+{
+  "projectPath": ".",
+  "sourcePaths": ["UiFiles", "SubProjects", "AddOns"]
+}
+```
+
+The extension resolves `projectPath` and `sourcePaths` relative to the file's directory. `sourcePaths` are passed to OALint as `--sub-project-path`; when explicit Explorer targets are selected, those targets take precedence.
+
+The public OALint config file and custom/private adapters can be configured with `winccoaOalint.configPath`.
 
 ### Run checks
 

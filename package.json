@@ -126,7 +126,15 @@
         "winccoaOalint.projectPath": {
           "type": "string",
           "default": "",
-          "description": "Workspace-relative or absolute WinCC OA project path."
+          "description": "Workspace-relative or absolute WinCC OA project root. Overrides oalint.project.json."
+        },
+        "winccoaOalint.sourcePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Project-relative source directories to scan, for example UiFiles, SubProjects, and AddOns. Overrides oalint.project.json."
         }
       }
     }

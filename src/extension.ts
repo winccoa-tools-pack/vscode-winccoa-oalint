@@ -65,6 +65,78 @@ export interface OalintCheckChoice {
     version: string;
 }
 
+export interface OalintProjectConfig {
+    projectPath: string;
+    sourcePaths: string[];
+}
+
+export function resolveRelativeProjectPath(workspacePath: string, projectPath: string): string {
+    return path.isAbsolute(projectPath) ? projectPath : path.resolve(workspacePath, projectPath);
+}
+
+export function loadOalintProjectConfig(
+    workspacePath: string,
+    config: {
+        projectPath?: string;
+        sourcePaths?: string[];
+    } = {},
+): OalintProjectConfig {
+    const projectFile = path.join(workspacePath, 'oalint.project.json');
+    let fileConfig: { projectPath?: string; sourcePaths?: string[] } = {};
+
+    if (fs.existsSync(projectFile)) {
+        try {
+            fileConfig = JSON.parse(fs.readFileSync(projectFile, 'utf8')) as {
+                projectPath?: string;
+                sourcePaths?: string[];
+            };
+        } catch {
+            fileConfig = {};
+        }
+    }
+
+    const projectRoot = resolveRelativeProjectPath(
+        workspacePath,
+        config.projectPath?.trim() || fileConfig.projectPath?.trim() || '.',
+    );
+    const sourcePaths = config.sourcePaths?.length
+        ? config.sourcePaths
+        : (fileConfig.sourcePaths ?? []);
+
+    return {
+        projectPath: projectRoot,
+        sourcePaths: sourcePaths.map((sourcePath) =>
+            path.isAbsolute(sourcePath) ? sourcePath : path.resolve(projectRoot, sourcePath),
+        ),
+    };
+}
+
+export function formatOalintTargetContext(
+    workspacePath: string,
+    projectPath: string,
+    targetUris: vscode.Uri[],
+): string {
+    if (targetUris.length === 0) {
+        const relativeProject = path.relative(workspacePath, projectPath);
+        return `Directory: ${relativeProject || projectPath}`;
+    }
+
+    const labels = targetUris.map((uri) => {
+        const relative = path.relative(projectPath, uri.fsPath);
+        const display = relative && !relative.startsWith('..') ? relative : uri.fsPath;
+        let isDirectory: boolean;
+        try {
+            isDirectory = fs.statSync(uri.fsPath).isDirectory();
+        } catch {
+            isDirectory = false;
+        }
+        return `${isDirectory ? 'Directory' : 'File'}: ${display}`;
+    });
+
+    if (labels.length === 1) return labels[0];
+    return `${labels.length} targets: ${labels.slice(0, 3).join(', ')}${labels.length > 3 ? `, +${labels.length - 3}` : ''}`;
+}
+
 export function formatDuration(milliseconds: number): string {
     if (milliseconds < 1000) return `${milliseconds} ms`;
     return `${(milliseconds / 1000).toFixed(2)} s`;
@@ -238,12 +310,11 @@ export async function activate(context: vscode.ExtensionContext) {
         }
 
         const config = vscode.workspace.getConfiguration(EXTENSION_CONFIG_SECTION);
-        const projectSetting = config.get<string>('projectPath', '').trim();
-        const projectPath = projectSetting
-            ? path.isAbsolute(projectSetting)
-                ? projectSetting
-                : path.resolve(workspaceFolder.uri.fsPath, projectSetting)
-            : workspaceFolder.uri.fsPath;
+        const projectConfig = loadOalintProjectConfig(workspaceFolder.uri.fsPath, {
+            projectPath: config.get<string>('projectPath', '').trim(),
+            sourcePaths: config.get<string[]>('sourcePaths', []),
+        });
+        const projectPath = projectConfig.projectPath;
         const configPath = configPathOverride || config.get<string>('configPath', '').trim();
         const resolvedConfig = configPath
             ? path.isAbsolute(configPath)
@@ -260,17 +331,22 @@ export async function activate(context: vscode.ExtensionContext) {
         fs.mkdirSync(reportDir, { recursive: true });
         const sarifPath = path.join(reportDir, `oalint-${Date.now()}.sarif`);
 
+        const effectiveTargets =
+            targetUris.length > 0
+                ? targetUris
+                : projectConfig.sourcePaths.map((sourcePath) => vscode.Uri.file(sourcePath));
+
         const args = ['run', '--project', projectPath, '--format', 'sarif', '--out', sarifPath];
         if (resolvedConfig) args.push('--config', resolvedConfig);
         else args.push('--check', checkId.trim());
-        for (const targetUri of targetUris) {
+        for (const targetUri of effectiveTargets) {
             args.push('--sub-project-path', targetUri.fsPath);
         }
 
         await vscode.window.withProgress(
             {
                 location: vscode.ProgressLocation.Notification,
-                title: 'Running OALint',
+                title: `Running ${formatOalintCheckLabel(checkId, checkName)} — ${formatOalintTargetContext(workspaceFolder.uri.fsPath, projectPath, effectiveTargets)}`,
             },
             async () => {
                 let result;
@@ -322,7 +398,12 @@ export async function activate(context: vscode.ExtensionContext) {
                     sourceFileCount > 0
                         ? `${sourceFileCount} source file${sourceFileCount === 1 ? '' : 's'}`
                         : 'source file count unavailable';
-                const summary = `${checkLabel}: ${fileText}, ${findingCount} finding${findingCount === 1 ? '' : 's'}, ${durationText}`;
+                const targetContext = formatOalintTargetContext(
+                    workspaceFolder.uri.fsPath,
+                    projectPath,
+                    effectiveTargets,
+                );
+                const summary = `${checkLabel}: ${targetContext}; ${fileText}, ${findingCount} finding${findingCount === 1 ? '' : 's'}, ${durationText}`;
 
                 if (result.exitCode === 0) {
                     ExtensionOutputChannel.info(
