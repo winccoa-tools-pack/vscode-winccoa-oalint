@@ -336,12 +336,12 @@ export async function activate(context: vscode.ExtensionContext) {
                 ? targetUris
                 : projectConfig.sourcePaths.map((sourcePath) => vscode.Uri.file(sourcePath));
 
-        const args = ['run', '--project', projectPath, '--format', 'sarif', '--out', sarifPath];
+        const runProjectPath = targetUris.length === 1
+            ? targetUris[0].fsPath
+            : projectPath;
+        const args = ['run', '--project', runProjectPath, '--format', 'sarif', '--out', sarifPath];
         if (resolvedConfig) args.push('--config', resolvedConfig);
         else args.push('--check', checkId.trim());
-        for (const targetUri of effectiveTargets) {
-            args.push('--sub-project-path', targetUri.fsPath);
-        }
 
         await vscode.window.withProgress(
             {
