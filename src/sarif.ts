@@ -178,10 +178,16 @@ export function mapSarifToDiagnostics(
                     sarifSeverity(result.level),
                 );
                 diagnostic.source = 'OALint';
-                diagnostic.code = result.ruleId;
+                const helpUri = getSarifRuleHelpUri(sarif, result.ruleId);
+                diagnostic.code = helpUri
+                    ? {
+                          value: result.ruleId ?? 'oalint.unknown',
+                          target: vscode.Uri.parse(helpUri),
+                      }
+                    : (result.ruleId ?? 'oalint.unknown');
 
                 Object.assign(diagnostic, {
-                    oalintHelpUri: getSarifRuleHelpUri(sarif, result.ruleId),
+                    oalintHelpUri: helpUri,
                     oalintFixes: (result.fixes ?? [])
                         .map((fix) => fix.description?.text)
                         .filter((fix): fix is string => Boolean(fix)),

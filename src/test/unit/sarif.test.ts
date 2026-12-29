@@ -104,6 +104,57 @@ suite('OALint SARIF mapping', () => {
         assert.strictEqual(entry[1][0].range.start.character, 2);
     });
 
+    test('creates clickable rule code descriptions for Problems view entries', () => {
+        const sarif: SarifLog = {
+            runs: [
+                {
+                    tool: {
+                        driver: {
+                            rules: [
+                                {
+                                    id: 'pictures.extension',
+                                    helpUri: 'https://example.test/rules/pictures.extension',
+                                },
+                            ],
+                        },
+                    },
+                    results: [
+                        {
+                            ruleId: 'pictures.extension',
+                            level: 'warning',
+                            message: { text: 'File extension .cdr is not allowed.' },
+                            locations: [
+                                {
+                                    physicalLocation: {
+                                        artifactLocation: { uri: 'pictures/CDR/automation.cdr' },
+                                        region: { startLine: 1 },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const mapped = mapSarifToDiagnostics(
+            sarif,
+            vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main'),
+            vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main\\UiFiles'),
+        );
+        const diagnostic = [...mapped.values()][0]?.[0];
+
+        assert.ok(diagnostic);
+        assert.ok(typeof diagnostic.code === 'object');
+        if (typeof diagnostic.code === 'object') {
+            assert.strictEqual(diagnostic.code.value, 'pictures.extension');
+            assert.strictEqual(
+                diagnostic.code.target.toString(),
+                'https://example.test/rules/pictures.extension',
+            );
+        }
+    });
+
     test('resolves UiFiles picture locations against the selected target directory', () => {
         const projectUri = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main');
         const targetUri = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main\\UiFiles');
