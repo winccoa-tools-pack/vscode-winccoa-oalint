@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 export interface OalintFindingItem {
     uri: vscode.Uri;
     diagnostic: vscode.Diagnostic;
+    helpUri?: string;
 }
 
 export type OalintTreeItem = vscode.Uri | OalintFindingItem;
@@ -31,8 +32,18 @@ export class OalintFindingsTreeProvider implements vscode.TreeDataProvider<Oalin
             vscode.TreeItemCollapsibleState.None,
         );
         item.description = element.diagnostic.code ? String(element.diagnostic.code) : 'OALint';
-        item.tooltip = element.diagnostic.message;
-        item.contextValue = 'oalintFinding';
+        const diagnosticWithHelp = element.diagnostic as vscode.Diagnostic & {
+            oalintHelpUri?: string;
+            oalintFixes?: string[];
+        };
+        const helpUri = element.helpUri ?? diagnosticWithHelp.oalintHelpUri;
+        const fixes = diagnosticWithHelp.oalintFixes ?? [];
+        const sections = [element.diagnostic.message];
+        if (fixes.length > 0)
+            sections.push(`Suggested fixes:\n${fixes.map((fix) => `- ${fix}`).join('\n')}`);
+        if (helpUri) sections.push(`Rule help: ${helpUri}`);
+        item.tooltip = sections.join('\n\n');
+        item.contextValue = element.helpUri ? 'oalintFindingWithHelp' : 'oalintFinding';
         item.command = {
             command: 'vscode.open',
             title: 'Open finding',
@@ -49,10 +60,29 @@ export class OalintFindingsTreeProvider implements vscode.TreeDataProvider<Oalin
         }
 
         if (element instanceof vscode.Uri) {
-            return (this.diagnostics.get(element) ?? []).map((diagnostic) => ({
-                uri: element,
-                diagnostic,
-            }));
+            return (this.diagnostics.get(element) ?? []).map((diagnostic) => {
+                const ruleId = diagnostic.code ? String(diagnostic.code) : '';
+                const checkId = ruleId.includes('.') ? `winccoa.${ruleId.split('.')[0]}` : '';
+                const checkDirectory = ruleId.startsWith('pictures.')
+                    ? 'pictures'
+                    : ruleId.startsWith('directories.')
+                      ? 'directories'
+                      : checkId.replace(/^winccoa\./, '') || 'unknown';
+
+                const diagnosticWithHelp = diagnostic as vscode.Diagnostic & {
+                    oalintHelpUri?: string;
+                };
+
+                return {
+                    uri: element,
+                    diagnostic,
+                    helpUri:
+                        diagnosticWithHelp.oalintHelpUri ??
+                        (ruleId
+                            ? `https://github.com/winccoa-tools-pack/winccoa-oalint/blob/main/src/checks/${checkDirectory}/README.md#${ruleId}`
+                            : undefined),
+                };
+            });
         }
 
         return [];

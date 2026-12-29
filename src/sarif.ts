@@ -14,8 +14,21 @@ export interface SarifLocation {
     };
 }
 
+export interface SarifDriverRule {
+    id?: string;
+    helpUri?: string;
+    shortDescription?: {
+        text?: string;
+    };
+}
+
 export interface SarifResult {
     ruleId?: string;
+    fixes?: Array<{
+        description?: {
+            text?: string;
+        };
+    }>;
     level?: 'error' | 'warning' | 'note' | 'none';
     message?: {
         text?: string;
@@ -31,6 +44,7 @@ export interface SarifRun {
     tool?: {
         driver?: {
             name?: string;
+            rules?: SarifDriverRule[];
         };
     };
     results?: SarifResult[];
@@ -117,6 +131,17 @@ export function resolveSarifArtifactUri(
     return vscode.Uri.joinPath(baseUri, ...normalizedUri.split('/').filter(Boolean));
 }
 
+export function getSarifRuleHelpUri(sarif: SarifLog, ruleId?: string): string | undefined {
+    if (!ruleId) return undefined;
+
+    for (const run of sarif.runs ?? []) {
+        const rule = run.tool?.driver?.rules?.find((candidate) => candidate.id === ruleId);
+        if (rule?.helpUri) return rule.helpUri;
+    }
+
+    return undefined;
+}
+
 export function mapSarifToDiagnostics(
     sarif: SarifLog,
     baseUri: vscode.Uri,
@@ -154,6 +179,13 @@ export function mapSarifToDiagnostics(
                 );
                 diagnostic.source = 'OALint';
                 diagnostic.code = result.ruleId;
+
+                Object.assign(diagnostic, {
+                    oalintHelpUri: getSarifRuleHelpUri(sarif, result.ruleId),
+                    oalintFixes: (result.fixes ?? [])
+                        .map((fix) => fix.description?.text)
+                        .filter((fix): fix is string => Boolean(fix)),
+                });
 
                 const key = fileUri.toString();
                 const items = diagnostics.get(key) ?? [];

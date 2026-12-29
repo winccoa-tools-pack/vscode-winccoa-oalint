@@ -4,6 +4,7 @@ import {
     getSarifDurationMs,
     getSarifResultCount,
     getSarifSourceFileCount,
+    getSarifRuleHelpUri,
     mapSarifToDiagnostics,
     resolveSarifArtifactUri,
     sarifSeverity,
@@ -169,6 +170,42 @@ suite('OALint SARIF mapping', () => {
         assert.ok(invocation.command.length > 0);
         assert.strictEqual(invocation.prefixArgs.length, 1);
         assert.ok(invocation.prefixArgs[0].endsWith('dist\\cjs\\cli.js'));
+    });
+
+    test('uses rule help links and repair fixes from SARIF', () => {
+        const sarif: SarifLog = {
+            runs: [
+                {
+                    tool: {
+                        driver: {
+                            rules: [
+                                {
+                                    id: 'pictures.extension',
+                                    helpUri: 'https://example.test/rules/pictures.extension',
+                                },
+                            ],
+                        },
+                    },
+                    results: [
+                        {
+                            ruleId: 'pictures.extension',
+                            level: 'warning',
+                            message: { text: 'File extension .cdr is not allowed.' },
+                            fixes: [
+                                {
+                                    description: { text: 'Convert the file to an allowed format.' },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        assert.strictEqual(
+            getSarifRuleHelpUri(sarif, 'pictures.extension'),
+            'https://example.test/rules/pictures.extension',
+        );
     });
 
     test('summarizes duration, findings, and unique source files', () => {
