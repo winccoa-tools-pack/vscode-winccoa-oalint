@@ -155,6 +155,10 @@ suite('OALint SARIF mapping', () => {
         }
     });
 
+    function normalizedTestPath(value: string): string {
+        return value.replace(/\\+/g, '/').replace(/\/+/g, '/').toLowerCase();
+    }
+
     test('resolves UiFiles picture locations against the selected target directory', () => {
         const projectUri = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main');
         const targetUri = vscode.Uri.file('C:\\ws\\ETM\\WinCCOA\\main\\UiFiles');
@@ -165,8 +169,8 @@ suite('OALint SARIF mapping', () => {
         );
 
         assert.strictEqual(
-            pictureUri.fsPath.toLowerCase(),
-            'c:\\ws\\ETM\\WinCCOA\\main\\UiFiles\\pictures\\CDR\\Conveyors.cdr'.toLowerCase(),
+            normalizedTestPath(pictureUri.fsPath),
+            normalizedTestPath('C:\\ws\\ETM\\WinCCOA\\main\\UiFiles\\pictures\\CDR\\Conveyors.cdr'),
         );
     });
 
@@ -176,12 +180,12 @@ suite('OALint SARIF mapping', () => {
         const pictureUri = resolveSarifArtifactUri(base, 'pictures/Logo%20Test.cdr');
 
         assert.strictEqual(
-            directoryUri.fsPath.toLowerCase(),
-            'c:\\ws\\ETM\\WinCCOA\\main\\SubProjects'.toLowerCase(),
+            normalizedTestPath(directoryUri.fsPath),
+            normalizedTestPath('C:\\ws\\ETM\\WinCCOA\\main\\SubProjects'),
         );
         assert.strictEqual(
-            pictureUri.fsPath.toLowerCase(),
-            'c:\\ws\\ETM\\WinCCOA\\main\\pictures\\Logo Test.cdr'.toLowerCase(),
+            normalizedTestPath(pictureUri.fsPath),
+            normalizedTestPath('C:\\ws\\ETM\\WinCCOA\\main\\pictures\\Logo Test.cdr'),
         );
     });
 
