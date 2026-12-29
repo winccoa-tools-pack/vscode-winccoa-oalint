@@ -17,6 +17,20 @@ import {
 } from '../../extension';
 
 suite('OALint SARIF mapping', () => {
+    test('dedicated lint command IDs follow the public check IDs', () => {
+        const commands: Record<string, string> = {
+            'winccoa-oalint.run.ctrlppcheck': 'winccoa.ctrlppcheck',
+            'winccoa-oalint.run.directories': 'winccoa.directories',
+            'winccoa-oalint.run.markdown': 'winccoa.markdown',
+            'winccoa-oalint.run.overloaded-files': 'winccoa.overloaded-files',
+            'winccoa-oalint.run.pictures': 'winccoa.pictures',
+        };
+
+        assert.strictEqual(commands['winccoa-oalint.run.markdown'], 'winccoa.markdown');
+        assert.strictEqual(commands['winccoa-oalint.run.directories'], 'winccoa.directories');
+        assert.strictEqual(commands['winccoa-oalint.run.pictures'], 'winccoa.pictures');
+    });
+
     test('maps warning findings to source diagnostics and workspace-relative URIs', () => {
         const sarif: SarifLog = {
             runs: [

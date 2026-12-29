@@ -397,37 +397,51 @@ export async function activate(context: vscode.ExtensionContext) {
         return [...new Map(values.map((uri) => [uri.toString(), uri])).values()];
     };
 
-    const selectCheckAndRun = async (
-        resourceUri?: vscode.Uri,
-        selectedUris?: vscode.Uri[],
-        ...rest: unknown[]
-    ): Promise<void> => {
-        const choices = await getConfiguredCheckChoices();
-        if (choices.length === 0) {
-            vscode.window.showErrorMessage('No OALint check IDs were discovered.');
-            return;
-        }
-
-        const selected = await vscode.window.showQuickPick(
-            choices.map((choice) => ({
-                label: choice.id,
-                description: choice.name,
-                detail: choice.version ? `Version ${choice.version}` : undefined,
-                choice,
-            })),
-            { placeHolder: 'Select an OALint check' },
+    const registerDedicatedCheck = (
+        commandId: string,
+        checkId: string,
+        checkName: string,
+    ): vscode.Disposable =>
+        vscode.commands.registerCommand(
+            commandId,
+            async (resourceUri?: vscode.Uri, selectedUris?: vscode.Uri[], ...rest: unknown[]) => {
+                await executeOalint(
+                    checkId,
+                    normalizeExplorerUris(resourceUri, selectedUris, ...rest),
+                    '',
+                    checkName,
+                );
+            },
         );
-        if (!selected) return;
 
-        await executeOalint(
-            selected.choice.id,
-            normalizeExplorerUris(resourceUri, selectedUris, ...rest),
-            '',
-            selected.choice.name,
-        );
-    };
+    const dedicatedCommands = [
+        registerDedicatedCheck(
+            'winccoa-oalint.run.ctrlppcheck',
+            'winccoa.ctrlppcheck',
+            'CtrlPPCheck adapter',
+        ),
+        registerDedicatedCheck(
+            'winccoa-oalint.run.directories',
+            'winccoa.directories',
+            'Directory check',
+        ),
+        registerDedicatedCheck(
+            'winccoa-oalint.run.markdown',
+            'winccoa.markdown',
+            'Markdownlint check',
+        ),
+        registerDedicatedCheck(
+            'winccoa-oalint.run.overloaded-files',
+            'winccoa.overloaded-files',
+            'Overloaded files check',
+        ),
+        registerDedicatedCheck(
+            'winccoa-oalint.run.pictures',
+            'winccoa.pictures',
+            'Picture file check',
+        ),
+    ];
 
-    const runOalint = vscode.commands.registerCommand('winccoa-oalint.run', selectCheckAndRun);
     const runCheckById = vscode.commands.registerCommand(
         'winccoa-oalint.runCheckById',
         async (resourceUri?: vscode.Uri, selectedUris?: vscode.Uri[], ...rest: unknown[]) => {
@@ -467,7 +481,14 @@ export async function activate(context: vscode.ExtensionContext) {
         },
     );
 
-    context.subscriptions.push(runOalint, runCheckById);
+    const clearOalintProblems = vscode.commands.registerCommand('winccoa-oalint.clear', () => {
+        diagnosticCollection.clear();
+        findingsTree.refresh();
+        codeLensProvider.refresh();
+        vscode.window.showInformationMessage('OALint Problems cleared.');
+    });
+
+    context.subscriptions.push(...dedicatedCommands, runCheckById, clearOalintProblems);
 }
 
 /**

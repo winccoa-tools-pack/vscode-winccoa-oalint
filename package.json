@@ -40,24 +40,64 @@
   "contributes": {
     "commands": [
       {
-        "command": "winccoa-oalint.run",
-        "title": "WinCC OA OALint: Select check and run"
+        "command": "winccoa-oalint.run.ctrlppcheck",
+        "title": "WinCC OA OALint: Run CtrlPPCheck"
+      },
+      {
+        "command": "winccoa-oalint.run.directories",
+        "title": "WinCC OA OALint: Run Directory check"
+      },
+      {
+        "command": "winccoa-oalint.run.markdown",
+        "title": "WinCC OA OALint: Run Markdownlint check"
+      },
+      {
+        "command": "winccoa-oalint.run.overloaded-files",
+        "title": "WinCC OA OALint: Run Overloaded files check"
+      },
+      {
+        "command": "winccoa-oalint.run.pictures",
+        "title": "WinCC OA OALint: Run Picture file check"
       },
       {
         "command": "winccoa-oalint.runCheckById",
         "title": "WinCC OA OALint: Run check by ID"
+      },
+      {
+        "command": "winccoa-oalint.clear",
+        "title": "WinCC OA OALint: Clear all Problems"
       }
     ],
     "menus": {
       "explorer/context": [
         {
-          "command": "winccoa-oalint.run",
+          "command": "winccoa-oalint.run.ctrlppcheck",
           "group": "oalint@1",
           "when": "resourceScheme == file"
         },
         {
-          "command": "winccoa-oalint.runCheckById",
+          "command": "winccoa-oalint.run.directories",
           "group": "oalint@2",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.markdown",
+          "group": "oalint@3",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.overloaded-files",
+          "group": "oalint@4",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.pictures",
+          "group": "oalint@5",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.clear",
+          "group": "oalint@9",
           "when": "resourceScheme == file"
         }
       ]
