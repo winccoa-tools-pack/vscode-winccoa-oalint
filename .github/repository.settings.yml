@@ -1,8 +1,8 @@
 # Repository settings applied via GitHub REST API by .github/workflows/apply-settings-and-rulesets.yml
 # This repo uses GitFlow: develop is default, main is stable release.
 
-description: "The template for WinCC OA VS Code extension"
-homepage: "https://github.com/winccoa-tools-pack"
+description: "OALint integration for Visual Studio Code"
+homepage: "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint"
 default_branch: "develop"
 
 has_issues: true
@@ -21,6 +21,8 @@ topics:
   - vscode
   - automation
   - vscode-extension
+  - oalint
+  - static-analysis
   - scada
   - hmi
   - industrial-automation
