@@ -53,6 +53,50 @@ import {
     OalintHoverProvider,
 } from './oalintViews';
 
+export interface OalintCheckChoice {
+    id: string;
+    name: string;
+    version: string;
+}
+
+export function parseOalintCheckList(output: string): OalintCheckChoice[] {
+    return output
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+            const [id, name = id, version = ''] = line.split('\t');
+            return { id: id?.trim() ?? '', name: name.trim(), version: version.trim() };
+        })
+        .filter((choice) => choice.id.length > 0);
+}
+
+function getOalintCliPath(extensionPath: string): string {
+    return process.platform === 'win32'
+        ? path.join(extensionPath, 'node_modules', '.bin', 'oalint.cmd')
+        : path.join(extensionPath, 'node_modules', '.bin', 'oalint');
+}
+
+function runOalintCli(
+    cliPath: string,
+    args: string[],
+    cwd: string,
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(cliPath, args, { cwd, shell: false });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (chunk) => {
+            stdout += chunk.toString();
+        });
+        child.stderr.on('data', (chunk) => {
+            stderr += chunk.toString();
+        });
+        child.on('error', reject);
+        child.on('close', (code) => resolve({ exitCode: code ?? 1, stdout, stderr }));
+    });
+}
+
 /**
  * Interface representing a WinCC OA project.
  *
@@ -124,7 +168,13 @@ export async function activate(context: vscode.ExtensionContext) {
         ),
     );
 
-    const runOalint = vscode.commands.registerCommand('winccoa-oalint.run', async () => {
+    const cli = getOalintCliPath(context.extensionPath);
+
+    const executeOalint = async (
+        checkId: string,
+        targetUris: vscode.Uri[] = [],
+        configPathOverride = '',
+    ): Promise<void> => {
         const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
         if (!workspaceFolder) {
             vscode.window.showErrorMessage('OALint requires an open workspace folder.');
@@ -132,54 +182,34 @@ export async function activate(context: vscode.ExtensionContext) {
         }
 
         const config = vscode.workspace.getConfiguration(EXTENSION_CONFIG_SECTION);
-        let checkId = config.get<string>('checkId', '').trim();
-        let configPath = config.get<string>('configPath', '').trim();
-        let projectPath = config.get<string>('projectPath', '').trim();
-
-        if (!projectPath) {
-            projectPath =
-                (await vscode.window.showInputBox({
-                    prompt: 'WinCC OA project path',
-                    value: workspaceFolder.uri.fsPath,
-                })) ?? '';
-        }
-
-        if (!configPath && !checkId) {
-            checkId =
-                (await vscode.window.showInputBox({
-                    prompt: 'OALint check ID',
-                    placeHolder: 'winccoa.example',
-                })) ?? '';
-        }
-
-        if (!projectPath || (!configPath && !checkId)) {
-            vscode.window.showErrorMessage(
-                'OALint requires a project path and either a check ID or config path.',
-            );
-            return;
-        }
-
-        const resolvedProject = path.isAbsolute(projectPath)
-            ? projectPath
-            : path.resolve(workspaceFolder.uri.fsPath, projectPath);
+        const projectSetting = config.get<string>('projectPath', '').trim();
+        const projectPath = projectSetting
+            ? path.isAbsolute(projectSetting)
+                ? projectSetting
+                : path.resolve(workspaceFolder.uri.fsPath, projectSetting)
+            : workspaceFolder.uri.fsPath;
+        const configPath = configPathOverride || config.get<string>('configPath', '').trim();
         const resolvedConfig = configPath
             ? path.isAbsolute(configPath)
                 ? configPath
                 : path.resolve(workspaceFolder.uri.fsPath, configPath)
             : '';
 
+        if (!resolvedConfig && !checkId.trim()) {
+            vscode.window.showErrorMessage('OALint requires a check ID or config path.');
+            return;
+        }
+
         const reportDir = path.join(context.globalStorageUri.fsPath, 'reports');
         fs.mkdirSync(reportDir, { recursive: true });
         const sarifPath = path.join(reportDir, `oalint-${Date.now()}.sarif`);
 
-        const cli =
-            process.platform === 'win32'
-                ? path.join(context.extensionPath, 'node_modules', '.bin', 'oalint.cmd')
-                : path.join(context.extensionPath, 'node_modules', '.bin', 'oalint');
-
-        const args = ['run', '--project', resolvedProject, '--format', 'sarif', '--out', sarifPath];
+        const args = ['run', '--project', projectPath, '--format', 'sarif', '--out', sarifPath];
         if (resolvedConfig) args.push('--config', resolvedConfig);
-        else args.push('--check', checkId);
+        else args.push('--check', checkId.trim());
+        for (const targetUri of targetUris) {
+            args.push('--sub-project-path', targetUri.fsPath);
+        }
 
         await vscode.window.withProgress(
             {
@@ -187,23 +217,10 @@ export async function activate(context: vscode.ExtensionContext) {
                 title: 'Running OALint',
             },
             async () => {
-                const exitCode = await new Promise<number>((resolve, reject) => {
-                    const child = spawn(cli, args, {
-                        cwd: workspaceFolder.uri.fsPath,
-                        shell: false,
-                    });
-                    let stderr = '';
-                    child.stderr.on('data', (chunk) => {
-                        stderr += chunk.toString();
-                    });
-                    child.on('error', reject);
-                    child.on('close', (code) => {
-                        if (stderr.trim()) {
-                            ExtensionOutputChannel.debug('OALint', stderr.trim());
-                        }
-                        resolve(code ?? 1);
-                    });
-                }).catch((error) => {
+                let result;
+                try {
+                    result = await runOalintCli(cli, args, workspaceFolder.uri.fsPath);
+                } catch (error) {
                     ExtensionOutputChannel.error(
                         'OALint',
                         'Failed to start OALint',
@@ -212,20 +229,22 @@ export async function activate(context: vscode.ExtensionContext) {
                     vscode.window.showErrorMessage(
                         `OALint could not be started: ${(error as Error).message}`,
                     );
-                    return -1;
-                });
+                    return;
+                }
 
-                if (exitCode === -1) return;
+                if (result.stderr.trim()) {
+                    ExtensionOutputChannel.debug('OALint', result.stderr.trim());
+                }
 
                 if (!fs.existsSync(sarifPath)) {
                     vscode.window.showErrorMessage(
-                        `OALint did not produce SARIF (exit code ${exitCode}).`,
+                        `OALint did not produce SARIF (exit code ${result.exitCode}).`,
                     );
                     return;
                 }
 
                 const sarif = JSON.parse(fs.readFileSync(sarifPath, 'utf8')) as SarifLog;
-                const mapped = mapSarifToDiagnostics(sarif, workspaceFolder.uri);
+                const mapped = mapSarifToDiagnostics(sarif, vscode.Uri.file(projectPath));
 
                 diagnosticCollection.clear();
                 for (const [uri, diagnostics] of mapped) {
@@ -234,22 +253,111 @@ export async function activate(context: vscode.ExtensionContext) {
                 findingsTree.refresh();
                 codeLensProvider.refresh();
 
-                if (exitCode === 0) {
+                if (result.exitCode === 0) {
                     vscode.window.showInformationMessage('OALint completed without findings.');
-                } else if (exitCode === 1) {
+                } else if (result.exitCode === 1) {
+                    const count = [...mapped.values()].reduce(
+                        (total, diagnostics) => total + diagnostics.length,
+                        0,
+                    );
                     vscode.window.showInformationMessage(
-                        `OALint found ${[...mapped.values()].reduce((count, items) => count + items.length, 0)} source finding(s).`,
+                        `OALint found ${count} source finding(s).`,
                     );
                 } else {
                     vscode.window.showErrorMessage(
-                        `OALint execution failed (exit code ${exitCode}).`,
+                        `OALint execution failed (exit code ${result.exitCode}).`,
                     );
                 }
             },
         );
-    });
+    };
 
-    context.subscriptions.push(runOalint);
+    const getConfiguredCheckChoices = async (): Promise<OalintCheckChoice[]> => {
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        const config = vscode.workspace.getConfiguration(EXTENSION_CONFIG_SECTION);
+        const configPath = config.get<string>('configPath', '').trim();
+
+        if (configPath && workspaceFolder) {
+            const resolvedConfig = path.isAbsolute(configPath)
+                ? configPath
+                : path.resolve(workspaceFolder.uri.fsPath, configPath);
+            try {
+                const parsed = JSON.parse(fs.readFileSync(resolvedConfig, 'utf8')) as {
+                    checks?: string[];
+                };
+                if (parsed.checks?.length) {
+                    return parsed.checks.map((id) => ({ id, name: id, version: '' }));
+                }
+            } catch {
+                // Fall back to built-in check discovery.
+            }
+        }
+
+        if (!workspaceFolder) return [];
+        const listed = await runOalintCli(cli, ['list'], workspaceFolder.uri.fsPath);
+        return parseOalintCheckList(listed.stdout);
+    };
+
+    const selectCheckAndRun = async (
+        resourceUri?: vscode.Uri,
+        selectedUris?: vscode.Uri[],
+    ): Promise<void> => {
+        const choices = await getConfiguredCheckChoices();
+        if (choices.length === 0) {
+            vscode.window.showErrorMessage('No OALint check IDs were discovered.');
+            return;
+        }
+
+        const selected = await vscode.window.showQuickPick(
+            choices.map((choice) => ({
+                label: choice.id,
+                description: choice.name,
+                detail: choice.version ? `Version ${choice.version}` : undefined,
+                choice,
+            })),
+            { placeHolder: 'Select an OALint check' },
+        );
+        if (!selected) return;
+
+        const targets = selectedUris?.length ? selectedUris : resourceUri ? [resourceUri] : [];
+        await executeOalint(selected.choice.id, targets);
+    };
+
+    const runOalint = vscode.commands.registerCommand('winccoa-oalint.run', selectCheckAndRun);
+    const runCheckById = vscode.commands.registerCommand(
+        'winccoa-oalint.runCheckById',
+        async (resourceUri?: vscode.Uri, selectedUris?: vscode.Uri[]) => {
+            const choices = await getConfiguredCheckChoices();
+            const items = choices.map((choice) => ({
+                label: choice.id,
+                description: choice.name,
+                detail: choice.version ? `Version ${choice.version}` : undefined,
+                choice,
+            }));
+            const selected = await vscode.window.showQuickPick(items, {
+                placeHolder: 'Enter or select an OALint check ID',
+            });
+            if (!selected) {
+                const typed = await vscode.window.showInputBox({
+                    prompt: 'OALint check ID',
+                    placeHolder: 'winccoa.example',
+                });
+                if (!typed?.trim()) return;
+                const targets = selectedUris?.length
+                    ? selectedUris
+                    : resourceUri
+                      ? [resourceUri]
+                      : [];
+                await executeOalint(typed.trim(), targets);
+                return;
+            }
+
+            const targets = selectedUris?.length ? selectedUris : resourceUri ? [resourceUri] : [];
+            await executeOalint(selected.choice.id, targets);
+        },
+    );
+
+    context.subscriptions.push(runOalint, runCheckById);
 }
 
 /**

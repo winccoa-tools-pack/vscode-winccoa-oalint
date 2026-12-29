@@ -41,9 +41,27 @@
     "commands": [
       {
         "command": "winccoa-oalint.run",
-        "title": "WinCC OA OALint: Run checks"
+        "title": "WinCC OA OALint: Select check and run"
+      },
+      {
+        "command": "winccoa-oalint.runCheckById",
+        "title": "WinCC OA OALint: Run check by ID"
       }
     ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "winccoa-oalint.run",
+          "group": "oalint@1",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.runCheckById",
+          "group": "oalint@2",
+          "when": "resourceScheme == file"
+        }
+      ]
+    },
     "views": {
       "explorer": [
         {

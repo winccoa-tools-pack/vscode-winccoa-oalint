@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { mapSarifToDiagnostics, sarifSeverity, type SarifLog } from '../../sarif';
+import { parseOalintCheckList } from '../../extension';
 
 suite('OALint SARIF mapping', () => {
     test('maps warning findings to source diagnostics and workspace-relative URIs', () => {
@@ -57,6 +58,21 @@ suite('OALint SARIF mapping', () => {
 
         const mapped = mapSarifToDiagnostics(sarif, vscode.Uri.file('/workspace/project'));
         assert.strictEqual(mapped.size, 0);
+    });
+
+    test('parses OALint check list rows for Quick Pick choices', () => {
+        const choices = parseOalintCheckList(
+            'winccoa.picture\tPicture check\t1.0.0\r\nwinccoa.markdown\tMarkdown check\t0.2.0',
+        );
+
+        assert.deepStrictEqual(choices, [
+            { id: 'winccoa.picture', name: 'Picture check', version: '1.0.0' },
+            { id: 'winccoa.markdown', name: 'Markdown check', version: '0.2.0' },
+        ]);
+    });
+
+    test('ignores empty OALint check list rows', () => {
+        assert.deepStrictEqual(parseOalintCheckList('\r\n\r\n'), []);
     });
 
     test('maps SARIF levels to VS Code severities', () => {

@@ -45,6 +45,12 @@ This deploys the skills into `.github/skills/` (gitignored) so your AI tools pic
 
 The extension supports public OALint config files and custom/private adapters referenced by that config.
 
+### Run checks
+
+- Use **WinCC OA OALint: Select check and run** to discover available check IDs through `oalint list` and select one.
+- Use **WinCC OA OALint: Run check by ID** to select or enter an ID directly.
+- Right-click one or more files or folders in Explorer and choose an OALint command. The selected paths are passed to OALint as `--sub-project-path` values.
+
 Update values in `package.json`:
 
 - `name`, `displayName`, `description`
