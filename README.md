@@ -13,19 +13,16 @@
 
 VS Code integration for the public **OALint** CLI. It runs checks, maps normalized SARIF findings into the Problems view, and provides a findings tree, CodeLens, and hover navigation.
 
-## Quick start
+## Install and use
 
-Create a new repository from this template, then:
+Install the extension from the VS Code Marketplace or build it locally:
 
 ```bash
 npm install
 npm run compile
-npm run test:unit
 ```
 
-Run locally in VS Code:
-
-To launch this extension, press **F5** in your VS Code instance to open an **Extension Development Host**.
+Press **F5** to open an **Extension Development Host** for local testing.
 
 ## AI Skills (APM)
 
@@ -52,39 +49,23 @@ Create `oalint.project.json` in the WinCC OA project root:
 }
 ```
 
-The extension resolves `projectPath` and `sourcePaths` relative to the file's directory. `sourcePaths` are passed to OALint as `--sub-project-path`; when explicit Explorer targets are selected, those targets take precedence.
+The extension resolves `projectPath` and `sourcePaths` relative to the configuration file's directory. When Explorer targets are selected, one file or directory is passed as the exact OALint `--project` target. Multiple targets are handled separately instead of being combined into a Subproject scan.
 
 The public OALint config file and custom/private adapters can be configured with `winccoaOalint.configPath`.
 
 ### Run checks
 
-- Use **WinCC OA OALint: Select check and run** to discover available check IDs through `oalint list` and select one.
-- Use **WinCC OA OALint: Run check by ID** to select or enter an ID directly.
-- Right-click one or more files or folders in Explorer and choose an OALint command. The selected paths are passed to OALint as `--sub-project-path` values.
+- Use the dedicated command for each built-in OALint check.
+- Use **WinCC OA OALint: Run check by ID** for custom/private or newly added checks.
+- Use **WinCC OA OALint: Clear all Problems** to remove only OALint diagnostics.
+- Right-click a file or folder in Explorer and choose an OALint command. The selected path is the exact OALint `--project` target.
 
-Update values in `package.json`:
+Finding entries include:
 
-- `name`, `displayName`, `description`
-- `publisher` (VS Code Marketplace publisher ID) - **Note:** It's recommended to use the organization's publisher for easier trust and no need for individual VSCE tokens.
-- `icon` (this repo includes a placeholder at `resources/icon.png` — replace it with your own 128x128 (or 256x256) PNG)
-- `repository.url`, `bugs.url`, and `homepage` point to `vscode-winccoa-oalint`
-- `activationEvents` and `contributes.commands[].command`
-
-Example:
-
-```bash
-npm pkg set name='vscode-my-extension'
-npm pkg set displayName='WinCC OA — My Extension'
-# Optional: Set your own publisher if not using the organization's
-# npm pkg set publisher='my-publisher'  # Requires VSCE_PAT and user trust
-```
-
-### OALint checklist
-
-- Replace the placeholder icon in `resources/icon.png`.
-- Repository links point to `winccoa-tools-pack/vscode-winccoa-oalint`.
-- Update the Marketplace identifiers (`publisher`, `name`) before publishing.
-- Update links in `package.json` (`repository`, `bugs`, `homepage`) so they point to your new repo.
+- stable Rule ID;
+- source file or directory navigation;
+- repair hints;
+- a link to the owning Rule help in OALint documentation.
 
 ## Development scripts
 
@@ -115,7 +96,7 @@ More details:
 
 - `docs/automation/GITFLOW_WORKFLOW.md`
 
-## CI + Integration tests
+## CI and integration tests
 
 - CI pipeline: `.github/workflows/ci-cd.yml`
 - WinCC OA integration tests: `.github/workflows/integration-winccoa.yml`
@@ -124,7 +105,7 @@ More details:
 
 - `docs/automation/CI-INTEGRATION.md`
 
-## Pre-release + release pipeline
+## Pre-release and release pipeline
 
 This template uses a **tested-artifact flow**:
 
@@ -140,9 +121,9 @@ Marketplace publishing:
 
 - Optional secret: `VSCE_PAT` (if set, the release workflow publishes to the VS Code Marketplace).
 
-## First-time setup checklist
+## Repository maintenance
 
-- Fill out the vision document: `docs/dev/VISION.md`.
+- Maintain the vision document: `docs/dev/VISION.md`.
 - Update placeholders in `package.json` (name, publisher, repo URLs, command IDs).
 - Decide on your default branch strategy (this template assumes `develop` is default).
 - Configure secrets (as needed):
