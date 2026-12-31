@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-31
+
+### Added
+
+- show OALint rule help and fixes
+- support OALint project root and source paths
+- add dedicated lint commands and clear problems
+- add OALint run summaries
+- include check ID and name in OALint results
+- discover OALint checks in commands and explorer
+- add OALint SARIF diagnostics integration
+
+### Fixed
+
+- make OALint Problems rule codes clickable
+- navigate findings from selected workspace target
+- navigate directory and picture SARIF findings
+- pass selected file or directory as exact project path
+- spawn OALint CLI on Windows and normalize context URIs
+
+### Changed
+
+- make SARIF path assertions cross-platform
+- deps-dev(deps-dev): bump ts-loader from 9.6.2 to 10.0.0 (#1)
+- remove VS Code template placeholders
+- deps-dev(deps-dev): bump minimatch from 11.0.10 to 11.0.31 (#3)
+- make SARIF URI assertions cross-platform
+- set OALint repository metadata
+
 ## [0.2.1] - 2026-03-23
 
 ### Fixed
