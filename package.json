@@ -3,7 +3,7 @@
   "displayName": "WinCC OA — OALint",
   "description": "Run OALint checks and show normalized SARIF findings in VS Code.",
   "publisher": "winccoa-tools-pack",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "winccoa-tools-pack",
   "license": "MIT",
   "icon": "resources/icon.png",
