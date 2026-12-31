@@ -1,7 +1,7 @@
 {
-  "name": "winccoa-hello-world",
-  "displayName": "WinCC OA — Hello World",
-  "description": "VS Code extension template for WinCC OA tools.",
+  "name": "vscode-winccoa-oalint",
+  "displayName": "WinCC OA — OALint",
+  "description": "Run OALint checks and show normalized SARIF findings in VS Code.",
   "publisher": "winccoa-tools-pack",
   "version": "0.2.1",
   "author": "winccoa-tools-pack",
@@ -9,17 +9,18 @@
   "icon": "resources/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/winccoa-tools-pack/<your-repository>"
+    "url": "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint"
   },
   "bugs": {
-    "url": "https://github.com/winccoa-tools-pack/<your-repository>/issues"
+    "url": "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint/issues"
   },
-  "homepage": "https://github.com/winccoa-tools-pack/<your-repository>#readme",
+  "homepage": "https://github.com/winccoa-tools-pack/vscode-winccoa-oalint#readme",
   "engines": {
     "vscode": "^1.110.0"
   },
   "categories": [
-    "Other"
+    "Linters",
+    "Programming Languages"
   ],
   "keywords": [
     "wincc-oa",
@@ -39,10 +40,104 @@
   "contributes": {
     "commands": [
       {
-        "command": "winccoa.helloWorld",
-        "title": "WinCC OA: Hello World"
+        "command": "winccoa-oalint.run.ctrlppcheck",
+        "title": "WinCC OA OALint: Run CtrlPPCheck"
+      },
+      {
+        "command": "winccoa-oalint.run.directories",
+        "title": "WinCC OA OALint: Run Directory check"
+      },
+      {
+        "command": "winccoa-oalint.run.markdown",
+        "title": "WinCC OA OALint: Run Markdownlint check"
+      },
+      {
+        "command": "winccoa-oalint.run.overloaded-files",
+        "title": "WinCC OA OALint: Run Overloaded files check"
+      },
+      {
+        "command": "winccoa-oalint.run.pictures",
+        "title": "WinCC OA OALint: Run Picture file check"
+      },
+      {
+        "command": "winccoa-oalint.runCheckById",
+        "title": "WinCC OA OALint: Run check by ID"
+      },
+      {
+        "command": "winccoa-oalint.clear",
+        "title": "WinCC OA OALint: Clear all Problems"
       }
-    ]
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "winccoa-oalint.run.ctrlppcheck",
+          "group": "oalint@1",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.directories",
+          "group": "oalint@2",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.markdown",
+          "group": "oalint@3",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.overloaded-files",
+          "group": "oalint@4",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.run.pictures",
+          "group": "oalint@5",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "winccoa-oalint.clear",
+          "group": "oalint@9",
+          "when": "resourceScheme == file"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "winccoaOalint.findings",
+          "name": "OALint Findings"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "WinCC OA OALint",
+      "properties": {
+        "winccoaOalint.checkId": {
+          "type": "string",
+          "default": "",
+          "description": "Optional built-in OALint check ID to run. Leave empty when using a config file."
+        },
+        "winccoaOalint.configPath": {
+          "type": "string",
+          "default": "",
+          "description": "Workspace-relative or absolute path to an OALint JSON config file."
+        },
+        "winccoaOalint.projectPath": {
+          "type": "string",
+          "default": "",
+          "description": "Workspace-relative or absolute WinCC OA project root. Overrides oalint.project.json."
+        },
+        "winccoaOalint.sourcePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Project-relative source directories to scan, for example UiFiles, SubProjects, and AddOns. Overrides oalint.project.json."
+        }
+      }
+    }
   },
   "extensionDependencies": [
     "RichardJanisch.winccoa-project-admin"
@@ -110,6 +205,7 @@
     "winccoaImage": "mpokornyetm/winccoa-tools-pack-npm-winccoa-core:npm-winccoa-core"
   },
   "dependencies": {
-    "@winccoa-tools-pack/npm-winccoa-core": "2.0.11"
+    "@winccoa-tools-pack/npm-winccoa-core": "2.0.11",
+    "@winccoa-tools-pack/oalint": "^0.1.1"
   }
 }
