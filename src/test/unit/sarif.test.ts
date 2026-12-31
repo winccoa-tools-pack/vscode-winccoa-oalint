@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import path from 'node:path';
 import * as vscode from 'vscode';
 import {
     getSarifDurationMs,
@@ -22,30 +23,34 @@ import {
 
 suite('OALint SARIF mapping', () => {
     test('resolves project and source paths from VS Code settings', () => {
-        const resolved = loadOalintProjectConfig('C:\\ws\\WinCCOA', {
+        const workspacePath = path.resolve('/workspace', 'WinCCOA');
+        const resolved = loadOalintProjectConfig(workspacePath, {
             projectPath: '.',
             sourcePaths: ['UiFiles', 'SubProjects', 'AddOns'],
         });
 
-        assert.strictEqual(resolved.projectPath, 'C:\\ws\\WinCCOA');
+        assert.strictEqual(resolved.projectPath, workspacePath);
         assert.deepStrictEqual(resolved.sourcePaths, [
-            'C:\\ws\\WinCCOA\\UiFiles',
-            'C:\\ws\\WinCCOA\\SubProjects',
-            'C:\\ws\\WinCCOA\\AddOns',
+            path.join(workspacePath, 'UiFiles'),
+            path.join(workspacePath, 'SubProjects'),
+            path.join(workspacePath, 'AddOns'),
         ]);
     });
 
     test('formats a project directory and a single selected file', () => {
+        const pathModule = path;
+        const workspacePath = pathModule.resolve('/workspace', 'WinCCOA');
+        const mainPath = pathModule.join(workspacePath, 'main');
+
         assert.strictEqual(
-            formatOalintTargetContext('C:\\ws\\WinCCOA', 'C:\\ws\\WinCCOA\\main', []),
+            formatOalintTargetContext(workspacePath, mainPath, []),
             'Directory: main',
         );
 
+        const testFile = pathModule.join(mainPath, 'UiFiles', 'Test.ctl');
         assert.strictEqual(
-            formatOalintTargetContext('C:\\ws\\WinCCOA', 'C:\\ws\\WinCCOA\\main', [
-                vscode.Uri.file('C:\\ws\\WinCCOA\\main\\UiFiles\\Test.ctl'),
-            ]),
-            'File: UiFiles\\Test.ctl',
+            formatOalintTargetContext(workspacePath, mainPath, [vscode.Uri.file(testFile)]),
+            `File: UiFiles${pathModule.sep}Test.ctl`,
         );
     });
 
