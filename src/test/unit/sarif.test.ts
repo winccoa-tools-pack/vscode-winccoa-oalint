@@ -12,6 +12,7 @@ import {
     type SarifLog,
 } from '../../sarif';
 import {
+    buildOalintRunArgs,
     formatDuration,
     formatOalintTargetContext,
     getOalintCliInvocation,
@@ -22,6 +23,37 @@ import {
 } from '../../extension';
 
 suite('OALint SARIF mapping', () => {
+    test('passes project paths to OALint with a check or config', () => {
+        assert.deepStrictEqual(
+            buildOalintRunArgs('project path', 'report.sarif', ' check.id ', ''),
+            [
+                'run',
+                '--project-path',
+                'project path',
+                '--format',
+                'sarif',
+                '--out',
+                'report.sarif',
+                '--check',
+                'check.id',
+            ],
+        );
+        assert.deepStrictEqual(
+            buildOalintRunArgs('selected path', 'report.sarif', 'ignored', 'config.json'),
+            [
+                'run',
+                '--project-path',
+                'selected path',
+                '--format',
+                'sarif',
+                '--out',
+                'report.sarif',
+                '--config',
+                'config.json',
+            ],
+        );
+    });
+
     test('resolves project and source paths from VS Code settings', () => {
         const workspacePath = path.resolve('/workspace', 'WinCCOA');
         const resolved = loadOalintProjectConfig(workspacePath, {

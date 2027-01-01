@@ -180,6 +180,26 @@ export interface OalintCliInvocation {
     prefixArgs: string[];
 }
 
+/**
+ * Build the OALint run arguments for a project path and selected check or config.
+ * @param projectPath Project or selected target path to check.
+ * @param sarifPath Destination for the SARIF report.
+ * @param checkId Check ID used when no config path is supplied.
+ * @param configPath Optional resolved OALint config path.
+ * @returns Arguments passed to the OALint CLI.
+ */
+export function buildOalintRunArgs(
+    projectPath: string,
+    sarifPath: string,
+    checkId: string,
+    configPath: string,
+): string[] {
+    const args = ['run', '--project-path', projectPath, '--format', 'sarif', '--out', sarifPath];
+    if (configPath) args.push('--config', configPath);
+    else args.push('--check', checkId.trim());
+    return args;
+}
+
 export function getOalintCliInvocation(extensionPath: string): OalintCliInvocation {
     if (process.platform === 'win32') {
         return {
@@ -337,9 +357,7 @@ export async function activate(context: vscode.ExtensionContext) {
                 : projectConfig.sourcePaths.map((sourcePath) => vscode.Uri.file(sourcePath));
 
         const runProjectPath = targetUris.length === 1 ? targetUris[0].fsPath : projectPath;
-        const args = ['run', '--project', runProjectPath, '--format', 'sarif', '--out', sarifPath];
-        if (resolvedConfig) args.push('--config', resolvedConfig);
-        else args.push('--check', checkId.trim());
+        const args = buildOalintRunArgs(runProjectPath, sarifPath, checkId, resolvedConfig);
 
         await vscode.window.withProgress(
             {

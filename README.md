@@ -24,6 +24,9 @@ npm run compile
 
 Press **F5** to open an **Extension Development Host** for local testing.
 
+This version requires an OALint release that supports `--project-path`.
+The currently published stable OALint 0.1.1 does not support this option.
+
 ## AI Skills (APM)
 
 This repository ships an [`apm.yml`](apm.yml) that pulls in org-wide and extension-specific AI skills.  
@@ -49,7 +52,12 @@ Create `oalint.project.json` in the WinCC OA project root:
 }
 ```
 
-The extension resolves `projectPath` and `sourcePaths` relative to the configuration file's directory. When Explorer targets are selected, one file or directory is passed as the exact OALint `--project` target. Multiple targets are handled separately instead of being combined into a Subproject scan.
+The extension resolves `projectPath` and `sourcePaths` relative to the
+configuration file's directory. When Explorer targets are selected, one file
+or directory is passed as the OALint `--project-path` target. Multiple targets
+are handled separately instead of being combined into a Subproject scan. Each
+check determines how it interprets the supplied path; the directory check
+treats it as a project root.
 
 The public OALint config file and custom/private adapters can be configured with `winccoaOalint.configPath`.
 
@@ -58,7 +66,7 @@ The public OALint config file and custom/private adapters can be configured with
 - Use the dedicated command for each built-in OALint check.
 - Use **WinCC OA OALint: Run check by ID** for custom/private or newly added checks.
 - Use **WinCC OA OALint: Clear all Problems** to remove only OALint diagnostics.
-- Right-click a file or folder in Explorer and choose an OALint command. The selected path is the exact OALint `--project` target.
+- Right-click a file or folder in Explorer and choose an OALint command. The selected path is passed as the OALint `--project-path` target.
 
 Finding entries include:
 
